@@ -14,7 +14,7 @@ import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
 import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearchView, SEARCH_ID, SEARCH_INLINE_ID } from './player-search.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
-import { startChampSelectRates } from './champ-select-rates.js'
+import { startChampSelectRates, createRatesFeed } from './champ-select-rates.js'
 import { createChampionStyles } from './champion-style.js'
 import { createChampionNames } from './champion-picks.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
@@ -819,11 +819,11 @@ let championNames = null
 let badgeKey = null
 let badges = null
 // Champion select: whether this one is an ARAM Mayhem game (null until read,
-// 'reading', 'mayhem' or 'other'), Hexdata's win and pick rates when this
-// computer has them (winrates.local.js), and their glue.
+// 'reading', 'mayhem' or 'other'), the feed of Hexdata's win and pick rates,
+// and their glue.
 let csMode = null
 let csSeq = 0
-let championRates = null
+let ratesFeed = null
 let csRates = null
 
 // Whether a gameflow session is an ARAM Mayhem game (matchmade or custom).
@@ -1080,27 +1080,22 @@ function followChampSelect() {
     .then(flow => {
       if (seq !== csSeq) return
       csMode = isMayhemFlow(flow) ? 'mayhem' : 'other'
-      // The hover cards name the champions, and the pick cards are found by alias.
-      if (csMode === 'mayhem' && championRates && championNames) {
-        championNames.load().then(ok => ok && csRates && csRates.tick())
+      if (csMode === 'mayhem') {
+        // The hover cards name the champions, and the pick cards are found by alias.
+        if (championNames) championNames.load().then(ok => ok && csRates && csRates.tick())
+        refreshChampionRates()
       }
       if (csRates) csRates.tick()
     })
     .catch(e => console.warn('[lobby-buddy] champ select read failed', e))
 }
 
-// Hexdata's rates, when tools/hexdata-rates.mjs has written them on this
-// computer; the file is never shared, so most installs have none.
-async function loadChampionRates() {
-  try {
-    const mod = await import('./winrates.local.js')
-    const data = mod && mod.default
-    championRates = data && data.champions ? data : null
-  } catch (e) {
-    championRates = null
-  }
-  if (championRates && csMode === 'mayhem' && championNames) championNames.load().then(() => csRates && csRates.tick())
-  if (csRates) csRates.tick()
+// Reads the published rates when today's are not loaded yet (at client start
+// and on entering a Mayhem champion select, so a client left open gets the
+// next day's).
+function refreshChampionRates() {
+  if (!ratesFeed) return
+  ratesFeed.refresh().then(() => csRates && csRates.tick())
 }
 
 async function fetchInitialPhase() {
@@ -1257,12 +1252,13 @@ export function load() {
       csRates = startChampSelectRates({
         doc: document,
         win: window,
-        getData: () => championRates,
+        getData: () => (ratesFeed ? ratesFeed.get() : null),
         isOn: () => phase === 'ChampSelect' && csMode === 'mayhem',
         getName: id => (championNames ? championNames.get(id) : undefined),
         idOfAlias: alias => (championNames ? championNames.idOf(alias) : undefined)
       })
-      loadChampionRates()
+      ratesFeed = createRatesFeed({ fetchFn: fetchWithTimeout(15000), store: window.DataStore })
+      refreshChampionRates()
     } catch (e) {
       console.warn('[lobby-buddy] champion rates start failed', e)
     }

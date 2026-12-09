@@ -7,7 +7,11 @@ import {
   startChampSelectRates,
   RATE_CLASS,
   LINE_CLASS,
-  RATES_STYLE_ID
+  RATES_STYLE_ID,
+  RATES_URL,
+  RATES_KEY,
+  RATES_RETRY_MS,
+  createRatesFeed
 } from './champ-select-rates.js'
 import { cardOf } from './rating-card.js'
 import { setLanguage } from './i18n.js'
@@ -263,4 +267,87 @@ test('glue: elements stay while unchanged, follow a new champion, and leave outs
   rates.tick()
   assert.equal(ownOf(slot.item, RATE_CLASS).length, 0)
   rates.stop()
+})
+
+// --- the daily feed
+
+const table = (win = 50) => ({
+  source: 'Hexdata',
+  patch: '16.23',
+  date: '2026-12-07',
+  champions: Object.fromEntries(Array.from({ length: 120 }, (_, i) => [String(i + 1), { win, pick: 1 }]))
+})
+
+function memoryStore(initial = {}) {
+  const values = { ...initial }
+  return { get: k => values[k], set: (k, v) => (values[k] = JSON.parse(JSON.stringify(v))), values }
+}
+
+const two = n => String(n).padStart(2, '0')
+const at = (day, hour = 12) => new Date(`2026-12-${two(day)}T${two(hour)}:00:00`).getTime()
+
+test('createRatesFeed: one fetch per day, kept between client starts', async () => {
+  const urls = []
+  let served = table(51)
+  const fetchFn = async url => {
+    urls.push(url)
+    return { ok: true, json: async () => served }
+  }
+  const store = memoryStore()
+  let time = at(9)
+  const feed = createRatesFeed({ fetchFn, store, now: () => time })
+  assert.equal(feed.get(), null)
+  const [a, b] = await Promise.all([feed.refresh(), feed.refresh()])
+  assert.equal(a.champions['1'].win, 51)
+  assert.equal(b, a)
+  assert.deepEqual(urls, [RATES_URL])
+  assert.equal(store.values[RATES_KEY].data.champions['1'].win, 51)
+  // A client restart the same day reads the store, not the network.
+  time = at(9, 23)
+  const again = createRatesFeed({ fetchFn, store, now: () => time })
+  assert.equal(again.get().champions['1'].win, 51)
+  await again.refresh()
+  assert.equal(urls.length, 1)
+  // The next day fetches again.
+  served = table(53)
+  time = at(10, 8)
+  assert.equal((await again.refresh()).champions['1'].win, 53)
+  assert.equal(urls.length, 2)
+})
+
+test('createRatesFeed: a failure keeps the last good table and waits before trying again', async () => {
+  let fail = true
+  let calls = 0
+  const fetchFn = async () => {
+    calls += 1
+    if (fail) throw new Error('offline')
+    return { ok: true, json: async () => table(52) }
+  }
+  const store = memoryStore({ [RATES_KEY]: { day: '2026-12-08', data: table(49) } })
+  let time = at(9)
+  const feed = createRatesFeed({ fetchFn, store, now: () => time })
+  assert.equal((await feed.refresh()).champions['1'].win, 49)
+  assert.equal(calls, 1)
+  time += RATES_RETRY_MS - 1
+  await feed.refresh()
+  assert.equal(calls, 1)
+  fail = false
+  time += 1
+  assert.equal((await feed.refresh()).champions['1'].win, 52)
+  assert.equal(calls, 2)
+})
+
+test('createRatesFeed: bad answers and bad stored values are ignored', async () => {
+  const answers = [{ ok: false, status: 404 }, { ok: true, json: async () => ({ champions: { 1: { win: 50, pick: 1 } } }) }]
+  const fetchFn = async () => answers.shift()
+  const store = memoryStore({ [RATES_KEY]: { day: 7, data: table() } })
+  let time = at(9)
+  const feed = createRatesFeed({ fetchFn, store, now: () => time })
+  assert.equal(feed.get(), null)
+  assert.equal(await feed.refresh(), null)
+  time += RATES_RETRY_MS
+  assert.equal(await feed.refresh(), null)
+  assert.equal(store.values[RATES_KEY].day, 7)
+  const broken = createRatesFeed({ fetchFn: async () => ({ ok: true, json: async () => table() }), store: { get: () => { throw new Error('x') }, set: () => { throw new Error('y') } }, now: () => time })
+  assert.equal((await broken.refresh()).champions['1'].win, 50)
 })

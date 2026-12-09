@@ -1,13 +1,13 @@
 // Hexdata's ARAM Mayhem win and pick rates in champion select: a line under
 // each champion card to pick from, and a win rate tag on the bench and team
-// portraits, with both rates and the source on hover. The numbers come from
-// winrates.local.js, which tools/hexdata-rates.mjs writes on this computer
-// only (Hexdata allows personal use with attribution, not republishing its
-// table); without that file, or outside an ARAM Mayhem champion select,
-// nothing shows.
+// portraits, with both rates and the source on hover. The numbers are
+// winrates.json on this repository's data branch, which a daily GitHub Action
+// (tools/hexdata-rates.mjs) fetches from hexdata.com.cn; createRatesFeed reads
+// it at most once a day. Without it, or outside an ARAM Mayhem champion
+// select, nothing shows.
 //
-// championOfUrl, rateTone and rateView are pure; startChampSelectRates is the
-// DOM glue.
+// championOfUrl, rateTone and rateView are pure; createRatesFeed takes its
+// fetch, store and clock; startChampSelectRates is the DOM glue.
 
 import { watchDom } from './dom-watch.js'
 import { setCard } from './rating-card.js'
@@ -17,6 +17,73 @@ export const RATE_CLASS = 'rs-rate'
 export const LINE_CLASS = 'rs-rate-line'
 export const RATES_STYLE_ID = 'lobby-buddy-rates-style'
 export const RATES_POLL_MS = 500
+export const RATES_URL = 'https://raw.githubusercontent.com/XuehangXu0907/lobby-buddy/data/winrates.json'
+export const RATES_KEY = 'lobby-buddy/champion-rates'
+// A failed fetch is tried again after this long.
+export const RATES_RETRY_MS = 60 * 60 * 1000
+// Fewer champions than this is not a usable table.
+const MIN_CHAMPIONS = 100
+
+const pad = n => String(n).padStart(2, '0')
+const localDay = ms => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export const validRates = data =>
+  Boolean(
+    data &&
+      typeof data === 'object' &&
+      data.champions &&
+      typeof data.champions === 'object' &&
+      Object.keys(data.champions).length >= MIN_CHAMPIONS
+  )
+
+// The published rates, fetched at most once per local day while someone plays
+// (a failed fetch is tried again after RATES_RETRY_MS) and kept in the store
+// between client starts, so a failure falls back to the last good table.
+// Returns { get, refresh }: get() is the current data or null; refresh()
+// never rejects and resolves to it.
+export function createRatesFeed({ fetchFn, store, now = Date.now, url = RATES_URL }) {
+  let saved = null
+  try {
+    saved = store ? store.get(RATES_KEY) : null
+  } catch (e) {
+    saved = null
+  }
+  if (!saved || typeof saved.day !== 'string' || !validRates(saved.data)) saved = null
+  let triedAt = -Infinity
+  let pending = null
+  const current = () => (saved ? saved.data : null)
+  async function fetchNow(day) {
+    try {
+      const res = await fetchFn(url)
+      if (!res || !res.ok) throw new Error('status ' + (res && res.status))
+      const data = await res.json()
+      if (!validRates(data)) throw new Error('not a rates table')
+      saved = { day, data }
+      try {
+        if (store) store.set(RATES_KEY, saved)
+      } catch (e) {
+        console.warn('[lobby-buddy] champion rates save failed', e)
+      }
+    } catch (e) {
+      console.warn('[lobby-buddy] champion rates fetch failed', e && e.message ? e.message : e)
+    }
+    return current()
+  }
+  function refresh() {
+    const time = now()
+    const day = localDay(time)
+    if (saved && saved.day === day) return Promise.resolve(current())
+    if (pending) return pending
+    if (time - triedAt < RATES_RETRY_MS) return Promise.resolve(current())
+    triedAt = time
+    pending = fetchNow(day).finally(() => (pending = null))
+    return pending
+  }
+  return { get: current, refresh }
+}
 
 // The client's champion select, as measured: the cards to pick from (layers
 // of a champion-card-component), the bench items and the team rows' icons.

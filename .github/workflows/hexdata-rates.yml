@@ -1,0 +1,45 @@
+# Fetches Hexdata's ARAM Mayhem hero table once a day and publishes each
+# champion's win and pick rate as winrates.json on the data branch, which
+# Lobby Buddy reads in champion select (champ-select-rates.js).
+# 数据来源：Hexdata（hexdata.com.cn）
+name: Hexdata rates
+
+on:
+  schedule:
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hexdata-rates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch the rates
+        run: node tools/hexdata-rates.mjs data-branch/winrates.json
+      - name: Publish them when they changed
+        working-directory: data-branch
+        run: |
+          git add winrates.json
+          if git diff --cached --quiet; then
+            echo "No change since the last update."
+            exit 0
+          fi
+          date=$(node -p "require('./winrates.json').date")
+          git -c user.name='github-actions[bot]' -c user.email='41898299+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Hexdata rates, data date $date"
+          git push origin HEAD:data
