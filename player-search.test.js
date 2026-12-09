@@ -127,12 +127,12 @@ test('a found player with a rating that is loading, missing or failed', () => {
 
 test('the Invite button: disabled until found, in lobby, invited, running', () => {
   const found = { phase: 'found', player: PLAYER }
-  assert.deepEqual(buildSearchView({ phase: 'idle' }).invite, { label: 'Invite', disabled: true })
-  assert.deepEqual(buildSearchView({ phase: 'searching' }).invite, { label: 'Invite', disabled: true })
-  assert.deepEqual(buildSearchView(found, {}).invite, { label: 'Invite', disabled: false })
-  assert.deepEqual(buildSearchView(found, { inLobby: true }).invite, { label: 'In lobby', disabled: true })
-  assert.deepEqual(buildSearchView(found, { invited: true }).invite, { label: 'Invited', disabled: true })
-  assert.deepEqual(buildSearchView(found, { inviting: true }).invite, { label: 'Invite', disabled: true })
+  assert.deepEqual(buildSearchView({ phase: 'idle' }).invite, { label: 'Invite', disabled: true, show: false })
+  assert.deepEqual(buildSearchView({ phase: 'searching' }).invite, { label: 'Invite', disabled: true, show: false })
+  assert.deepEqual(buildSearchView(found, {}).invite, { label: 'Invite', disabled: false, show: true })
+  assert.deepEqual(buildSearchView(found, { inLobby: true }).invite, { label: 'In lobby', disabled: true, show: true })
+  assert.deepEqual(buildSearchView(found, { invited: true }).invite, { label: 'Invited', disabled: true, show: true })
+  assert.deepEqual(buildSearchView(found, { inviting: true }).invite, { label: 'Invite', disabled: true, show: true })
 })
 
 test('lobbyPuuids reads members of a normal lobby and the custom team lists, not bots', () => {
@@ -222,9 +222,9 @@ function fixture(extra = {}) {
   return {
     api, doc, head, body, root, inline, events, fire,
     input: root.children[0].children[0],
-    result: root.children[0].children[1],
+    result: root.children[0].children[1].children[0],
     x: root.children[1],
-    invite: root.children[2].children[0],
+    invite: root.children[0].children[1].children[1],
     inlineInput: inline.children[0]
   }
 }
@@ -240,20 +240,22 @@ test('the popup has the preview frame, 340 px wide, with its input and a gold In
     'background:linear-gradient(180deg,#0a1428 0%,#010a13 100%);border:1px solid #785a28',
     'box-shadow:0 0 0 1px rgba(1,10,19,.9),0 8px 24px rgba(0,0,0,.7)',
     'linear-gradient(90deg,transparent,#c8aa6e,transparent)',
-    '.rs-ps-top{padding:12px 14px 10px}',
-    'height:28px;margin:0 18px 0 0;padding:0 8px;box-sizing:border-box',
+    '.rs-ps-top{padding:10px 12px}',
+    'width:calc(100% - 26px);height:28px;margin:0;padding:0 8px;box-sizing:border-box',
     'color:#f0e6d2;background:#010a13;border:1px solid #785a28',
     ':focus{border-color:#c8aa6e}',
     '::placeholder{color:#5b5a56}',
-    '.rs-ps-result{min-height:40px;margin-top:10px',
-    'padding:8px 14px;',
-    'border-top:1px solid rgba(120,90,40,.45);background:rgba(1,10,19,.6)',
+    '.rs-ps-row{display:flex;align-items:center;gap:12px}',
+    '.rs-ps-result{flex:1;min-width:0;min-height:32px',
+    '.rs-ps-line1{display:flex;align-items:baseline;gap:8px',
+    'height:26px;margin:0;padding:0 14px',
     'color:#cdbe91;background:linear-gradient(180deg,#1e2328,#141a1f);border:1px solid #c8aa6e'
   ]) {
     assert.ok(css.includes(piece), piece)
   }
   assert.equal(f.x.id, SEARCH_CLOSE_ID)
   assert.equal(f.invite.id, SEARCH_INVITE_ID)
+  assert.ok(!css.includes('rs-ps-foot'))
 })
 
 test('opening focuses the input and sits where the preview goes', () => {
@@ -442,7 +444,8 @@ test('typing in the inline box opens the popup under it, without its own input',
     assert.equal(f.root.style.top, '56px')
     assert.equal(f.input.style.display, 'none')
     assert.equal(f.input.focused, 0)
-    assert.equal(f.result.style.marginTop, '0px')
+    assert.equal(f.result.parentNode ? f.result.parentNode.style.marginTop : f.root.children[0].children[1].style.marginTop, '0px')
+    assert.equal(f.x.style.display, 'none')
   } finally {
     mock.timers.reset()
   }

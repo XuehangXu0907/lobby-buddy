@@ -127,16 +127,16 @@ export function buildSearchHtml(search, { info, typeOf } = {}) {
   return dim(t('findHint'))
 }
 
-// What the popup shows: { html, invite: { label, disabled } }. flags: inLobby
+// What the popup shows: { html, invite: { label, disabled, show } } (show: a player was found). flags: inLobby
 // (the player is already a member), invited (this session invited them),
 // inviting (the request is running).
 export function buildSearchView(search, { info, typeOf, inLobby = false, invited = false, inviting = false } = {}) {
   const found = Boolean(search) && search.phase === 'found' && Boolean(search.player)
-  let invite = { label: t('invite'), disabled: true }
+  let invite = { label: t('invite'), disabled: true, show: found }
   if (found) {
-    if (invited) invite = { label: t('findInvited'), disabled: true }
-    else if (inLobby) invite = { label: t('findInLobby'), disabled: true }
-    else invite = { label: t('invite'), disabled: Boolean(inviting) }
+    if (invited) invite = { label: t('findInvited'), disabled: true, show: true }
+    else if (inLobby) invite = { label: t('findInLobby'), disabled: true, show: true }
+    else invite = { label: t('invite'), disabled: Boolean(inviting), show: true }
   }
   return { html: buildSearchHtml(search, { info, typeOf }), invite }
 }
@@ -148,16 +148,18 @@ const SEARCH_CSS = `
   box-shadow:0 0 0 1px rgba(1,10,19,.9),0 8px 24px rgba(0,0,0,.7);pointer-events:auto}
 #${SEARCH_ID}::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
   background:linear-gradient(90deg,transparent,#c8aa6e,transparent)}
-#${SEARCH_ID} .rs-ps-top{padding:12px 14px 10px}
-#${SEARCH_INPUT_ID}{display:block;width:100%;height:28px;margin:0 18px 0 0;padding:0 8px;box-sizing:border-box;
+#${SEARCH_ID} .rs-ps-top{padding:10px 12px}
+#${SEARCH_INPUT_ID}{display:block;width:calc(100% - 26px);height:28px;margin:0;padding:0 8px;box-sizing:border-box;
   font-family:${BODY_FONT};font-size:12px;color:#f0e6d2;background:#010a13;border:1px solid #785a28;border-radius:0;outline:none;
   user-select:text}
 #${SEARCH_INPUT_ID}:focus{border-color:#c8aa6e}
 #${SEARCH_INPUT_ID}::placeholder{color:#5b5a56}
-#${SEARCH_ID} .rs-ps-result{min-height:40px;margin-top:10px;font-size:11px;user-select:none}
+#${SEARCH_ID} .rs-ps-row{display:flex;align-items:center;gap:12px}
+#${SEARCH_ID} .rs-ps-result{flex:1;min-width:0;min-height:32px;display:flex;flex-direction:column;justify-content:center;
+  font-size:11px;user-select:none}
 #${SEARCH_ID} .rs-ps-dim{font-size:11px;color:#a09b8c}
 #${SEARCH_ID} .rs-ps-error{font-size:11px;color:${ERROR_COLOR}}
-#${SEARCH_ID} .rs-ps-line1{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#${SEARCH_ID} .rs-ps-line1{display:flex;align-items:baseline;gap:8px;min-width:0}
 #${SEARCH_ID} .rs-ps-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${SEARCH_ID} .rs-ps-name{font-size:13px;font-weight:600;color:#f0e6d2}
 #${SEARCH_ID} .rs-ps-tag{font-size:13px;color:#a09b8c}
@@ -169,8 +171,6 @@ const SEARCH_CSS = `
 #${SEARCH_ID} .rs-ps-part{font-size:11px;color:#a09b8c}
 #${SEARCH_ID} .rs-ps-val{color:#cdbe91}
 #${SEARCH_ID} .rs-ps-sep{margin:0 4px;font-size:11px;color:#5b5a56}
-#${SEARCH_ID} .rs-ps-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:8px 14px;
-  border-top:1px solid ${LINE};background:rgba(1,10,19,.6)}
 #${SEARCH_INLINE_ID}{position:fixed;left:0;top:0;display:none;z-index:99999;width:${INLINE_WIDTH}px;height:${INLINE_HEIGHT}px;
   box-sizing:border-box;pointer-events:auto}
 #${SEARCH_INLINE_INPUT_ID}{display:block;width:100%;height:100%;margin:0;padding:0 8px 0 28px;box-sizing:border-box;
@@ -182,10 +182,10 @@ const SEARCH_CSS = `
 #${SEARCH_INLINE_ID} .rs-ps-icon{position:absolute;left:9px;top:0;height:100%;display:flex;align-items:center;
   color:#a09b8c;pointer-events:none}
 #${SEARCH_INLINE_INPUT_ID}:focus + .rs-ps-icon{color:#c8aa6e}
-#${SEARCH_CLOSE_ID}{position:absolute;top:2px;right:4px;width:22px;height:22px;margin:0;padding:0;line-height:22px;text-align:center;
+#${SEARCH_CLOSE_ID}{position:absolute;top:13px;right:6px;width:22px;height:22px;margin:0;padding:0;line-height:22px;text-align:center;
   font-family:${BUTTON_FONT};font-size:14px;color:#a09b8c;background:transparent;border:0;cursor:pointer;outline:none}
 #${SEARCH_CLOSE_ID}:hover{color:#f0e6d2}
-#${SEARCH_INVITE_ID}{flex:none;height:28px;margin:0;padding:0 18px;box-sizing:border-box;white-space:nowrap;
+#${SEARCH_INVITE_ID}{flex:none;height:26px;margin:0;padding:0 14px;box-sizing:border-box;white-space:nowrap;
   font-family:${BUTTON_FONT};font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;cursor:pointer;
   color:#cdbe91;background:linear-gradient(180deg,#1e2328,#141a1f);border:1px solid #c8aa6e;border-radius:0;outline:none}
 #${SEARCH_INVITE_ID}:hover:not(:disabled){color:#f0e6d2;border-color:#f0e6d2;box-shadow:0 0 8px rgba(200,170,110,.35)}
@@ -211,16 +211,18 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
   input.type = 'text'
   const result = doc.createElement('div')
   result.className = 'rs-ps-result'
+  // The answer and the Invite button share one row under the input.
+  const row = doc.createElement('div')
+  row.className = 'rs-ps-row'
   top.appendChild(input)
-  top.appendChild(result)
+  top.appendChild(row)
+  row.appendChild(result)
   const closeButton = doc.createElement('button')
   closeButton.id = SEARCH_CLOSE_ID
   closeButton.textContent = '×'
-  const foot = doc.createElement('div')
-  foot.className = 'rs-ps-foot'
   const inviteButton = doc.createElement('button')
   inviteButton.id = SEARCH_INVITE_ID
-  foot.appendChild(inviteButton)
+  row.appendChild(inviteButton)
   // The normal lobby's inline box: the entry itself, left of the gear.
   const inline = doc.createElement('div')
   inline.id = SEARCH_INLINE_ID
@@ -235,7 +237,6 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
   doc.body.appendChild(inline)
   root.appendChild(top)
   root.appendChild(closeButton)
-  root.appendChild(foot)
   doc.body.appendChild(root)
 
   let view = null
@@ -268,7 +269,9 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       // Under the Find row it has its own box; under the inline box it hangs from it.
       write('withInput', !inlineShown, v => {
         input.style.display = v ? 'block' : 'none'
-        result.style.marginTop = v ? '10px' : '0px'
+        row.style.marginTop = v ? '10px' : '0px'
+        // Under the inline box, Escape or a click outside closes it.
+        closeButton.style.display = v ? 'block' : 'none'
       })
       write('left', inlineShown ? spot.left - INLINE_GAP : spot.left - GEAR_GAP, v => (root.style.left = v + 'px'))
       write(
@@ -283,6 +286,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       write('closeTitle', t('previewDiscard'), v => (closeButton.title = v))
       write('inviteLabel', view.invite.label, v => (inviteButton.textContent = v))
       write('inviteDisabled', view.invite.disabled === true, v => (inviteButton.disabled = v))
+      write('inviteShown', view.invite.show === true, v => (inviteButton.style.display = v ? 'block' : 'none'))
     } catch (e) {
       console.warn('[room-shuffle] player search failed', e)
     }
