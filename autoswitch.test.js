@@ -774,3 +774,14 @@ test('an ignored line is reported with its message key, a newer one reports agai
   await auto.onChatEvent({ uri: CHAT })
   assert.deepEqual(reports, [[true, 'id:1'], [true, 'id:2']])
 })
+
+test('parseTeamLine reads numbered lines, names with digits and spaces included', () => {
+  assert.deepEqual(parseTeamLine('【一队】1. Ann 2. Team 1 Bob 3. Bob 2 4. 小狐狸Fox#0507'), {
+    team: 'blue',
+    names: ['Ann', 'Team 1 Bob', 'Bob 2', '小狐狸Fox#0507']
+  })
+  assert.deepEqual(parseTeamLine('[Team 2] 1. Cy'), { team: 'red', names: ['Cy'] })
+  assert.deepEqual(parseTeamLine('【二隊】1. Cy 2. Dee'), { team: 'red', names: ['Cy', 'Dee'] })
+  // Lines from older versions still read.
+  assert.deepEqual(parseTeamLine('【一队 均分53】Ann、Bob'), { team: 'blue', names: ['Ann', 'Bob'] })
+})

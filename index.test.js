@@ -210,11 +210,11 @@ test('comparePlacement is outdated after a join or a leave', () => {
   assert.equal(left.allInPlace, false)
 })
 
-test('formatChatMessages writes one short line per team without tags', () => {
+test('formatChatMessages writes one numbered line per team, short names, no average', () => {
   const names = { a: 'Ahri Main#NA1', b: '小狐狸Fox#0507', c: 'Yuumi Cat#NA1' }
   assert.deepEqual(
     formatChatMessages({ blue: ['a', 'b'], red: ['c'] }, id => names[id]),
-    ['【一队】Ahri Main、小狐狸Fox', '【二队】Yuumi Cat']
+    ['【一队】1. Ahri Main 2. 小狐狸Fox', '【二队】1. Yuumi Cat']
   )
 })
 
@@ -222,7 +222,7 @@ test('formatChatMessages keeps the tag only for duplicate names', () => {
   const names = { a: 'Same#NA1', b: 'Other#NA1', c: 'Same#EUW', d: '未知玩家' }
   assert.deepEqual(
     formatChatMessages({ blue: ['a', 'b'], red: ['c', 'd'] }, id => names[id]),
-    ['【一队】Same#NA1、Other', '【二队】Same#EUW、未知玩家']
+    ['【一队】1. Same#NA1 2. Other', '【二队】1. Same#EUW 2. 未知玩家']
   )
 })
 
@@ -231,16 +231,12 @@ test('formatChatMessages keeps the tag when someone else in the lobby shares the
   const result = { blue: ['b'], red: ['a', 'c'] }
   // A spectator Me#EUW is not in the result but would match a bare "Me".
   assert.deepEqual(
-    formatChatMessages(result, id => names[id], undefined, ['Me#EUW', 'Zed#NA1']),
-    ['【一队】Bob', '【二队】Me#NA1、Ann']
-  )
-  assert.deepEqual(
-    formatChatMessages(result, id => names[id], { blue: 50, red: 51 }, ['Me#EUW']),
-    ['【一队 均分50】Bob', '【二队 均分51】Me#NA1、Ann']
+    formatChatMessages(result, id => names[id], ['Me#EUW', 'Zed#NA1']),
+    ['【一队】1. Bob', '【二队】1. Me#NA1 2. Ann']
   )
   // Without others, or with others that share no name, the tags stay off.
-  assert.deepEqual(formatChatMessages(result, id => names[id]), ['【一队】Bob', '【二队】Me、Ann'])
-  assert.deepEqual(formatChatMessages(result, id => names[id], undefined, ['Zed#NA1']), ['【一队】Bob', '【二队】Me、Ann'])
+  assert.deepEqual(formatChatMessages(result, id => names[id]), ['【一队】1. Bob', '【二队】1. Me 2. Ann'])
+  assert.deepEqual(formatChatMessages(result, id => names[id], ['Zed#NA1']), ['【一队】1. Bob', '【二队】1. Me 2. Ann'])
 })
 
 test('eventPayload keeps only events for the observed path itself', () => {
@@ -256,7 +252,7 @@ test('eventPayload keeps only events for the observed path itself', () => {
 })
 
 test('formatChatMessages skips a team without players', () => {
-  assert.deepEqual(formatChatMessages({ blue: ['a'], red: [] }, () => 'Solo#NA1'), ['【一队】Solo'])
+  assert.deepEqual(formatChatMessages({ blue: ['a'], red: [] }, () => 'Solo#NA1'), ['【一队】1. Solo'])
   assert.deepEqual(formatChatMessages({ blue: [], red: [] }, () => 'x'), [])
 })
 
@@ -313,13 +309,6 @@ function actionState(players, result, extra = {}) {
   }
 }
 
-test('formatChatMessages adds the team averages when given', () => {
-  const names = { a: 'A#1', b: 'B#1', c: 'C#1' }
-  assert.deepEqual(
-    formatChatMessages({ blue: ['a', 'b'], red: ['c'] }, id => names[id], { blue: 54, red: 53 }),
-    ['【一队 均分54】A、B', '【二队 均分53】C']
-  )
-})
 
 
 // --- Pengu glue (init/load) against a fake client: window, document and fetch.
@@ -1002,8 +991,8 @@ test('glue: a failed confirm keeps the box and toasts, a good one posts signed l
   assert.equal(boxOpen(g), false)
   assert.equal(g.chatPosts.length, 2)
   const mine = g.chatPosts.find(line => line.includes('Me'))
-  assert.match(mine, /^【(一队|二队)】Me#NA1 〔[0-9A-HJKMNP-TV-Z]{8}〕$/)
-  assert.ok(g.chatPosts.some(line => /^【(一队|二队)】Bob 〔[0-9A-HJKMNP-TV-Z]{8}〕$/.test(line)))
+  assert.match(mine, /^【(一队|二队)】1\. Me#NA1 〔[0-9A-HJKMNP-TV-Z]{8}〕$/)
+  assert.ok(g.chatPosts.some(line => /^【(一队|二队)】1\. Bob 〔[0-9A-HJKMNP-TV-Z]{8}〕$/.test(line)))
   const checks = g.chatPosts.map(body => verifyLine({ body, fromPuuid: 'pA', partyId: 'glue-party' }))
   assert.ok(checks.every(c => c.ok))
   assert.equal(new Set(checks.map(c => c.nonce)).size, 1)

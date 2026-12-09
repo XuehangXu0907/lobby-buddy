@@ -8,8 +8,9 @@ import { verifyLine } from './post-code.js'
 export const ATTEMPT_GAP_MS = 1500
 
 // Team lines in every language the plugin posts, whatever the reader's language:
-// 【一队 均分53】a、b  【一隊 均分53】a、b  [Team 1 avg 53] a、b
-// and the older forms 【队伍1 平均53】 【蓝队】 【藍隊】 [Blue]. Team 1 (blue) is custom team 100.
+// 【一队】1. a 2. b  【一隊】1. a 2. b  [Team 1] 1. a 2. b
+// and the older forms 【一队 均分53】a、b  [Team 1 avg 53] a、b  【队伍1 平均53】
+// 【蓝队】 【藍隊】 [Blue]. Team 1 (blue) is custom team 100.
 const TEAM_LINE =
   /^(?:【(一[队隊]|二[队隊]|蓝队|红队|藍隊|紅隊|[队隊]伍 ?[12])(?: ?(?:平均|均分)\d+)?】|\[(Blue|Red|Team [12])(?: avg \d+)?\])(.*)$/
 const BLUE_LABEL = /^(?:一[队隊]|蓝队|藍隊|Blue|[队隊]伍 ?1|Team 1)$/
@@ -18,14 +19,30 @@ const SUMMONER_PATH = '/lol-summoner/v1/current-summoner'
 const MOVE_PATH = '/lol-lobby/v2/lobby/team/'
 const DEFAULT_SPECTATOR_SEATS = 4
 
+// The names after the label: numbered "1. a 2. b" (cut at " 2. ", " 3. " and so
+// on, in turn, so a name with digits or spaces stays whole), or joined by 、 as
+// older versions posted them.
+function splitNames(text) {
+  const body = text.trim()
+  if (!/^1\.\s/.test(body)) return body.split('、').map(n => n.trim()).filter(Boolean)
+  const names = []
+  let rest = body.replace(/^1\.\s+/, '')
+  for (let k = 2; ; k++) {
+    const cut = new RegExp(String.raw`\s${k}\.\s+`).exec(rest)
+    if (!cut) {
+      names.push(rest.trim())
+      break
+    }
+    names.push(rest.slice(0, cut.index).trim())
+    rest = rest.slice(cut.index + cut[0].length)
+  }
+  return names.filter(Boolean)
+}
+
 export function parseTeamLine(body) {
   const match = TEAM_LINE.exec(String(body == null ? '' : body).trim())
   if (!match) return null
-  const names = match[3]
-    .split('、')
-    .map(n => n.trim())
-    .filter(Boolean)
-  return { team: BLUE_LABEL.test(match[1] || match[2]) ? 'blue' : 'red', names }
+  return { team: BLUE_LABEL.test(match[1] || match[2]) ? 'blue' : 'red', names: splitNames(match[3]) }
 }
 
 // The team post a chat message is, or null: its code must verify against the

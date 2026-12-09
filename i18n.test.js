@@ -58,19 +58,19 @@ test('chat lines follow the sender language and parse in every language', () => 
   const result = { blue: ['a', 'b'], red: ['c'] }
   const nameOf = id => ({ a: 'Ann#NA1', b: 'Bob#NA1', c: 'Cy#NA1' })[id]
   const expected = {
-    en: ['[Team 1 avg 53] Ann、Bob', '[Team 2 avg 48] Cy'],
-    'zh-Hans': ['【一队 均分53】Ann、Bob', '【二队 均分48】Cy'],
-    'zh-Hant': ['【一隊 均分53】Ann、Bob', '【二隊 均分48】Cy']
+    en: ['[Team 1] 1. Ann 2. Bob', '[Team 2] 1. Cy'],
+    'zh-Hans': ['【一队】1. Ann 2. Bob', '【二队】1. Cy'],
+    'zh-Hant': ['【一隊】1. Ann 2. Bob', '【二隊】1. Cy']
   }
   for (const [language, lines] of Object.entries(expected)) {
     setLanguage(language)
-    assert.deepEqual(formatChatMessages(result, nameOf, { blue: 53, red: 48 }), lines, language)
+    assert.deepEqual(formatChatMessages(result, nameOf), lines, language)
     // The reader's language does not matter.
     assert.deepEqual(parseTeamLine(lines[0]), { team: 'blue', names: ['Ann', 'Bob'] })
     assert.deepEqual(parseTeamLine(lines[1]), { team: 'red', names: ['Cy'] })
   }
   setLanguage('en')
-  assert.deepEqual(formatChatMessages(result, nameOf), ['[Team 1] Ann、Bob', '[Team 2] Cy'])
+  assert.deepEqual(formatChatMessages(result, nameOf), ['[Team 1] 1. Ann 2. Bob', '[Team 2] 1. Cy'])
 })
 
 test('English toast and note strings exist', () => {

@@ -94,7 +94,7 @@ export function comparePlacement(players, result) {
 // the lobby share the same name, so the lines stay easy to read in the lobby
 // chat. others: full names of everyone in the lobby outside the result (for
 // example spectators); a bare name must not match one of them by mistake.
-export function formatChatMessages(result, nameOf, averages, others) {
+export function formatChatMessages(result, nameOf, others) {
   const shortName = full => String(full).split('#')[0]
   const all = [...result.blue, ...result.red].map(nameOf).concat(Array.isArray(others) ? others : [])
   const counts = new Map()
@@ -105,16 +105,12 @@ export function formatChatMessages(result, nameOf, averages, others) {
   }
   const lines = []
   // The line follows the sender's language; autoswitch.js reads every language.
-  // Names stay joined with the ideographic comma in all of them: a Riot ID may
-  // contain ', ', which would split one name in two.
-  const line = (team, side, ids) =>
-    t('chatLine', {
-      team,
-      avg: averages && Number.isFinite(averages[side]) ? t('chatAvg', { n: averages[side] }) : '',
-      names: ids.map(label).join('、')
-    })
-  if (result.blue.length) lines.push(line(t('chatTeam1'), 'blue', result.blue))
-  if (result.red.length) lines.push(line(t('chatTeam2'), 'red', result.red))
+  // Names are numbered, 1. a 2. b: the user found that easier to read than
+  // names joined by 、 after the team average, which the line no longer has.
+  const line = (team, ids) =>
+    t('chatLine', { team, names: ids.map((id, i) => `${i + 1}. ${label(id)}`).join(' ') })
+  if (result.blue.length) lines.push(line(t('chatTeam1'), result.blue))
+  if (result.red.length) lines.push(line(t('chatTeam2'), result.red))
   return lines
 }
 
@@ -956,18 +952,10 @@ async function doConfirm() {
 async function postSplit(split) {
   if (!roster) return false
   // Snapshot the messages now so awaits cannot change what is posted.
-  const info = id => (ratings ? ratings.get(id) : undefined)
-  const blueAvg = teamAverageOf(split.blue, info)
-  const redAvg = teamAverageOf(split.red, info)
   // Everyone else in the lobby counts for short-name clashes, spectators included.
   const inSplit = new Set([...split.blue, ...split.red])
   const others = allMembers().filter(m => !inSplit.has(m.puuid)).map(m => nameOf(m.puuid))
-  const lines = formatChatMessages(
-    split,
-    nameOf,
-    blueAvg !== null && redAvg !== null ? { blue: blueAvg, red: redAvg } : undefined,
-    others
-  )
+  const lines = formatChatMessages(split, nameOf, others)
   if (!lines.length) return false
   const partyId = roster.lobbyKey
   const puuid = await currentPuuid()

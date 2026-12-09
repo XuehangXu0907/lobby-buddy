@@ -79,8 +79,7 @@ const en = {
   settingsTitle: 'Lobby Buddy settings',
   chatTeam1: 'Team 1',
   chatTeam2: 'Team 2',
-  chatAvg: ' avg {n}',
-  chatLine: '[{team}{avg}] {names}'
+  chatLine: '[{team}] {names}'
 }
 
 const zhHans = {
@@ -158,8 +157,7 @@ const zhHans = {
   settingsTitle: '开黑助手设置',
   chatTeam1: '一队',
   chatTeam2: '二队',
-  chatAvg: ' 均分{n}',
-  chatLine: '【{team}{avg}】{names}'
+  chatLine: '【{team}】{names}'
 }
 
 const zhHant = {
