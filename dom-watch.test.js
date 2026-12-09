@@ -128,3 +128,61 @@ test('watchDom: without a MutationObserver or a body it does nothing', () => {
   assert.equal(w.observer(), null)
   assert.equal(runs, 0)
 })
+
+test('watchDom: subscribers of one window share one observer and run in the same frame', () => {
+  const w = fakeWin()
+  let created = 0
+  const Base = w.win.MutationObserver
+  w.win.MutationObserver = class extends Base {
+    constructor(cb) {
+      super(cb)
+      created++
+    }
+  }
+  const order = []
+  const stopA = watchDom(w.win, doc, () => order.push('a'))
+  const stopB = watchDom(w.win, doc, () => {
+    order.push('b')
+    throw new Error('boom')
+  })
+  const stopC = watchDom(w.win, doc, () => order.push('c'))
+  assert.equal(created, 1)
+  const o = w.observer()
+  o.cb([{ type: 'attributes', target: el({ classes: ['custom-root'], parent: body }) }])
+  assert.equal(w.frames.length, 1, 'one frame for all')
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    w.flush()
+  } finally {
+    console.warn = warn
+  }
+  assert.deepEqual(order, ['a', 'b', 'c'], 'a throwing subscriber does not stop the others')
+  stopA()
+  stopA()
+  assert.equal(o.connected, true)
+  stopB()
+  o.cb([{ type: 'attributes', target: body }])
+  w.flush()
+  assert.deepEqual(order.slice(3), ['c'])
+  stopC()
+  assert.equal(o.connected, false, 'the last one out disconnects')
+  const again = watchDom(w.win, doc, () => order.push('d'))
+  assert.equal(created, 2, 'a later subscriber starts a new observer')
+  assert.equal(w.observer().connected, true)
+  again()
+})
+
+test('watchDom: a subscriber that leaves during a frame is not run', () => {
+  const w = fakeWin()
+  const order = []
+  let stopB = () => {}
+  watchDom(w.win, doc, () => {
+    order.push('a')
+    stopB()
+  })
+  stopB = watchDom(w.win, doc, () => order.push('b'))
+  w.observer().cb([{ type: 'attributes', target: body }])
+  w.flush()
+  assert.deepEqual(order, ['a'])
+})
