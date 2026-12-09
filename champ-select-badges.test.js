@@ -186,6 +186,9 @@ test('glue: score above the text block, icons under it, left-aligned, inside the
   assert.ok(css.includes(`.${CS_PICKS_CLASS} .rs-pick-group{flex-direction:row`))
   assert.ok(css.includes(`.${CS_PICKS_CLASS} .rs-pick{display:flex;flex-direction:column;align-items:center;width:20px;pointer-events:auto}`))
   assert.ok(126 + CS_PICKS_WIDTH <= 320, 'the icons stay inside the 320 px row')
+  // No captions here, so the 18 px icons end inside the 78 px row.
+  assert.ok(css.includes(`.${CS_PICKS_CLASS} .rs-pick-cap{display:none}`))
+  assert.ok(54 + CS_PICKS_GAP + 18 <= 78)
 })
 
 test('champ select icons: most played only, nothing when a player has none', () => {

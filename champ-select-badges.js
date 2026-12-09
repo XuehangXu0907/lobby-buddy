@@ -20,7 +20,7 @@ export const CS_POLL_MS = 500
 // client: 156 px wide, 24 px below the row's top, 78 px row height. The score
 // goes in the free strip above it, the icons in the one below it.
 export const CS_SCORE_OFFSET = -17
-export const CS_PICKS_GAP = 1
+export const CS_PICKS_GAP = 2
 // As wide as the text block above it.
 export const CS_PICKS_WIDTH = 156
 // Champ select shows only the most played champions (the user dropped the
@@ -28,7 +28,9 @@ export const CS_PICKS_WIDTH = 156
 export const CS_PICK_ROWS = ['most']
 
 // Same look as the lobby, laid out for a row: left-aligned instead of centred,
-// and the label beside the icons, so they fit the strip under the name. Built when
+// the label beside the icons and no caption under them (games are in the
+// icon's card), so everything stays inside the row: with a caption the icons
+// ran into the next row's score ("太紧了"). Built when
 // first needed: lobby-badges.js may still be loading when this module is (the
 // modules import each other through index.js).
 const csCss = () =>
@@ -37,7 +39,8 @@ const csCss = () =>
   `.${CS_BADGE_CLASS}{left:0;transform:none}` +
   `.${CS_PICKS_CLASS}{left:0;transform:none;transform-origin:0 0;width:${CS_PICKS_WIDTH}px}` +
   `.${CS_PICKS_CLASS} .rs-pick-group{flex-direction:row;align-items:flex-start;column-gap:3px}` +
-  `.${CS_PICKS_CLASS} .rs-pick-label{line-height:18px}`
+  `.${CS_PICKS_CLASS} .rs-pick-label{line-height:18px}` +
+  `.${CS_PICKS_CLASS} .rs-pick-cap{display:none}`
 
 const COLUMN = '.summoner-array.your-party'
 const ROW = '.summoner-object'
