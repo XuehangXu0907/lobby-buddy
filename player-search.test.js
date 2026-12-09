@@ -222,6 +222,7 @@ function fixture(extra = {}) {
     onSearch: text => events.search.push(text),
     onInvite: () => events.invite++,
     onClose: () => events.close++,
+    inlineAllowed: extra.inlineAllowed,
     onOpen: () => {
       events.open++
       if (extra.openView) api.show(extra.openView)
@@ -488,6 +489,28 @@ test('typing in the inline box opens the popup under it, without its own input',
   } finally {
     mock.timers.reset()
   }
+})
+
+test('the inline box shows only while inlineAllowed says so, and refresh() closes a popup that lost its box', () => {
+  let allowed = false
+  const f = fixture({ inlineAllowed: () => allowed })
+  f.api.place(gear('normal', 900, 20))
+  assert.equal(f.inline.style.display, 'none', 'a lobby that is not ARAM Mayhem')
+  allowed = true
+  f.api.refresh()
+  assert.equal(f.inline.style.display, 'block')
+  f.api.show(VIEW)
+  assert.equal(f.root.style.display, 'block')
+  allowed = false
+  f.api.refresh()
+  assert.equal(f.inline.style.display, 'none')
+  assert.equal(f.api.open, false)
+  assert.equal(f.events.close, 1)
+  // The Find row's own popup is not affected.
+  f.api.place(gear('invite'))
+  f.api.show(VIEW)
+  f.api.refresh()
+  assert.equal(f.api.open, true)
 })
 
 test('outside click, Escape and the x close the inline popup; focusing the box with text reopens it', () => {

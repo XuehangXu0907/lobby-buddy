@@ -200,7 +200,8 @@ const SEARCH_CSS = `
 // onInvite() the Invite button, onClose() the closes the user caused (x,
 // Escape) and the one forced by the row hiding; close() itself is silent.
 // onOpen() runs when toggle() opens the popup (the caller supplies the view).
-export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, onOpen }) {
+// inlineAllowed() says whether the normal lobby's inline box may show (default: always).
+export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, onOpen, inlineAllowed }) {
   const style = doc.createElement('style')
   style.id = SEARCH_STYLE_ID
   style.textContent = SEARCH_CSS
@@ -243,6 +244,13 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
   root.appendChild(closeButton)
   doc.body.appendChild(root)
 
+  const canInline = () => {
+    try {
+      return !inlineAllowed || inlineAllowed() !== false
+    } catch (e) {
+      return true
+    }
+  }
   let view = null
   let spot = null
   let timer = null
@@ -259,7 +267,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       reattach(style, doc.head || doc.body)
       if (reattach(root, doc.body)) written = {}
       reattach(inline, doc.body)
-      const inlineShown = spot !== null && spot.anchor === 'normal'
+      const inlineShown = spot !== null && spot.anchor === 'normal' && canInline()
       write('inlineDisplay', inlineShown ? 'block' : 'none', v => (inline.style.display = v))
       if (inlineShown) {
         const size = Number.isFinite(spot.size) ? spot.size : INLINE_HEIGHT
@@ -439,11 +447,16 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       if (view !== null) this.close()
       else if (onOpen) onOpen()
     },
+    // Re-reads inlineAllowed (the lobby changed): an inline box that may not show closes its popup.
+    refresh() {
+      if (view !== null && spot !== null && spot.anchor === 'normal' && !canInline()) dismiss()
+      else apply()
+    },
     // The gear's spot, as for the action row. A row that is not shown closes the popup.
     place(next) {
       const before = spot
       spot = next && Number.isFinite(next.left) && Number.isFinite(next.top) ? next : null
-      const usable = spot !== null && (spot.anchor === 'invite' || spot.anchor === 'normal')
+      const usable = spot !== null && (spot.anchor === 'invite' || (spot.anchor === 'normal' && canInline()))
       // The popup belongs to the spot it opened at: another anchor closes it.
       if (view !== null && (!usable || (before !== null && before.anchor !== spot.anchor))) dismiss()
       else apply()

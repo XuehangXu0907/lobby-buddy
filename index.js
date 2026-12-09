@@ -570,6 +570,7 @@ function onLobby(lobby) {
   }
   roster = readRoster(lobby)
   badgeMembers = readBadgeMembers(lobby)
+  if (searchPopup) searchPopup.refresh()
   loadBadgeRatings()
   if (autoSwitch) autoSwitch.onLobby(roster, lobby)
   if (roster && autoSwitch && roster.lobbyKey !== lobbyKey) autoSwitch.readPlan()
@@ -1181,6 +1182,8 @@ export function load() {
         onSearch: text => onSearch(text).catch(e => console.warn('[room-shuffle] player search failed', e)),
         onInvite: doInvite,
         onOpen: openSearch,
+        // Only ARAM Mayhem lobbies get the inline box, like the badges.
+        inlineAllowed: () => badgeMembers !== null,
         onClose: () => {}
       })
     } catch (e) {
