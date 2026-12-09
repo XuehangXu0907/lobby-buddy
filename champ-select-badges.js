@@ -21,13 +21,14 @@ export const CS_POLL_MS = 500
 // goes in the free strip above it, the icons in the one below it.
 export const CS_SCORE_OFFSET = -17
 export const CS_PICKS_GAP = 1
-// Wider than the text block: the labels sit beside the icons here, and the
-// row has free room to its right.
-export const CS_PICKS_WIDTH = 186
+// As wide as the text block above it.
+export const CS_PICKS_WIDTH = 156
+// Champ select shows only the most played champions (the user dropped the
+// best win rate group here: "选人界面的胜率英雄不用显示了").
+export const CS_PICK_ROWS = ['most']
 
 // Same look as the lobby, laid out for a row: left-aligned instead of centred,
-// and each group in one line (most played: icons then label; best win rate:
-// label then icons), so the icons fit the strip under the name. Built when
+// and the label beside the icons, so they fit the strip under the name. Built when
 // first needed: lobby-badges.js may still be loading when this module is (the
 // modules import each other through index.js).
 const csCss = () =>
@@ -36,8 +37,7 @@ const csCss = () =>
   `.${CS_BADGE_CLASS}{left:0;transform:none}` +
   `.${CS_PICKS_CLASS}{left:0;transform:none;transform-origin:0 0;width:${CS_PICKS_WIDTH}px}` +
   `.${CS_PICKS_CLASS} .rs-pick-group{flex-direction:row;align-items:flex-start;column-gap:3px}` +
-  `.${CS_PICKS_CLASS} .rs-pick-label{line-height:18px}` +
-  `.${CS_PICKS_CLASS} .rs-pick-most .rs-pick-label{order:2}`
+  `.${CS_PICKS_CLASS} .rs-pick-label{line-height:18px}`
 
 const COLUMN = '.summoner-array.your-party'
 const ROW = '.summoner-object'
@@ -85,6 +85,12 @@ function placeBy(details, row, el, top, below) {
   if (el.style.top !== y) el.style.top = y
 }
 
+// The icons for a row: picksView's groups that champ select shows, or null.
+export function csPicksView(view) {
+  const rows = view ? view.rows.filter(row => CS_PICK_ROWS.includes(row.key)) : []
+  return rows.length ? { ...view, rows } : null
+}
+
 // getTeam() returns readChampSelectTeam's list, or null (not a Mayhem champ
 // select, or Show ratings off); getInfo(puuid) the ratings service entry;
 // getType(championId) the loaded attack type, optional; getName(championId)
@@ -127,7 +133,7 @@ export function startChampSelectBadges({ doc, win, getTeam, getInfo, getType, ge
           }
           kept.add(badge)
           placeBy(details, row, badge, CS_SCORE_OFFSET, false)
-          const box = picksBox(doc, own(CS_PICKS_CLASS), picksView(info, getName || (() => undefined)), CS_PICKS_CLASS)
+          const box = picksBox(doc, own(CS_PICKS_CLASS), csPicksView(picksView(info, getName || (() => undefined))), CS_PICKS_CLASS)
           if (box) {
             if (box.parentNode !== row) {
               box[OWNER_KEY] = row

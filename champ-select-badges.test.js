@@ -7,7 +7,8 @@ import {
   CS_PICKS_CLASS,
   CS_SCORE_OFFSET,
   CS_PICKS_GAP,
-  CS_PICKS_WIDTH
+  CS_PICKS_WIDTH,
+  csPicksView
 } from './champ-select-badges.js'
 import { cardOf } from './rating-card.js'
 import { isMayhemFlow, shownBadgeMembers } from './index.js'
@@ -185,6 +186,25 @@ test('glue: score above the text block, icons under it, left-aligned, inside the
   assert.ok(css.includes(`.${CS_PICKS_CLASS} .rs-pick-group{flex-direction:row`))
   assert.ok(css.includes(`.${CS_PICKS_CLASS} .rs-pick{display:flex;flex-direction:column;align-items:center;width:20px;pointer-events:auto}`))
   assert.ok(126 + CS_PICKS_WIDTH <= 320, 'the icons stay inside the 320 px row')
+})
+
+test('champ select icons: most played only, nothing when a player has none', () => {
+  setLanguage('zh-Hans')
+  const { doc, row, win } = fakeChampSelect()
+  const me = row('King Qube', { self: true })
+  let info = ready(55, { championStats: { 7: { games: 4, wins: 4, last: 0 }, 8: { games: 3, wins: 3, last: 1 } } })
+  const view = startChampSelectBadges({ doc, win, getTeam: () => [{ puuid: 'me', name: 'King Qube', self: true }], getInfo: () => info })
+  const [box] = own(me, CS_PICKS_CLASS)
+  assert.equal(box.children.length, 1)
+  assert.deepEqual(box.children[0].classes, ['rs-pick-group', 'rs-pick-most'])
+  assert.equal(box.children[0].children[0].textContent, '常用')
+  // Only a best win rate group would be left: no icons at all.
+  info = ready(55, { championStats: {} })
+  view.tick()
+  assert.equal(own(me, CS_PICKS_CLASS).length, 0)
+  assert.equal(csPicksView(null), null)
+  assert.equal(csPicksView({ rows: [{ key: 'best', icons: [] }] }), null)
+  setLanguage('en')
 })
 
 test('glue: updates in place, and everything goes when the team does', () => {
