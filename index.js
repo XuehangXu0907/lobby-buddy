@@ -1,7 +1,7 @@
 // Pure, DOM-free logic for the room shuffle plugin.
 // Nothing here may touch window, document or fetch at module top level.
 
-import { blueCountOptions, teamAverage } from './balance.js'
+import { blueCountOptions, teamAverageOf } from './balance.js'
 import { createRatings, recentCustomTeams } from './history.js'
 import { variedSplit, pairWeights, withSentSplits } from './variety.js'
 import { createSettings } from './settings.js'
@@ -264,16 +264,8 @@ export function escapeHtml(text) {
     .replace(/'/g, '&#39;')
 }
 
-// Average rating of a team, or null unless every member has a ready rating.
-export function teamAverageOf(ids, ratingInfo) {
-  if (!ids.length || typeof ratingInfo !== 'function') return null
-  const ready = id => {
-    const info = ratingInfo(id)
-    return Boolean(info && info.state === 'ready' && info.rating)
-  }
-  if (!ids.every(ready)) return null
-  return teamAverage(ids, id => ratingInfo(id).rating.rating)
-}
+// Average rating of a team, or null unless every member has a ready rating (see balance.js).
+export { teamAverageOf }
 
 const ITEM_LABEL_KEYS = [
   ['damage', 'itemDamage'],

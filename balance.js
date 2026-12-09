@@ -72,3 +72,16 @@ export function teamAverage(ids, ratingOf) {
   if (!ids.length) return null
   return Math.round(ids.reduce((a, id) => a + ratingOf(id), 0) / ids.length)
 }
+
+// The one rule for a team's shown average (preview, chat lines, lobby team
+// headers): null unless every member has a ready rating; a player with no
+// games counts as their neutral rating. ratingInfo(id) is a ratings entry.
+export function teamAverageOf(ids, ratingInfo) {
+  if (!ids.length || typeof ratingInfo !== 'function') return null
+  const ready = id => {
+    const info = ratingInfo(id)
+    return Boolean(info && info.state === 'ready' && info.rating)
+  }
+  if (!ids.every(ready)) return null
+  return teamAverage(ids, id => ratingInfo(id).rating.rating)
+}

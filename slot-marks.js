@@ -7,6 +7,7 @@ import { badgeView } from './lobby-badges.js'
 import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
+import { teamAverageOf } from './balance.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
 export const MARK_STYLE_ID = 'room-shuffle-marks-style'
@@ -159,20 +160,19 @@ function scoreColumn(doc, column, players, getInfo) {
 
 const toneOf = rating => (rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low')
 
-// The rounded mean rating of the seated players of a column whose rating is
-// ready and not mark 'none' (rows matched by summonerId, like the row scores);
-// null when there is none.
+// The rounded mean rating of the seated players of a column (rows matched by
+// summonerId, like the row scores), by the same rule as the preview and the
+// chat lines: null unless every one of them has a ready rating (a player with
+// no games counts as the neutral rating), and null when none is seated.
 export function columnAverage(column, players, getInfo) {
-  const ratings = []
+  const ids = []
   for (const row of Array.from(column.querySelectorAll(ROW))) {
     const id = row.id === undefined || row.id === null ? '' : String(row.id)
     if (!id || row.querySelector(PLACEHOLDER)) continue
     const player = players.find(p => p.summonerId !== undefined && p.summonerId !== null && String(p.summonerId) === id)
-    const info = player ? getInfo(player.puuid) : null
-    if (!info || info.state !== 'ready' || !info.rating || info.rating.mark === 'none') continue
-    if (Number.isFinite(info.rating.rating)) ratings.push(info.rating.rating)
+    if (player) ids.push(player.puuid)
   }
-  return ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null
+  return teamAverageOf(ids, getInfo)
 }
 
 // Keeps one "AVG n" span at the end of the column's header (TEAM 1 / TEAM 2),

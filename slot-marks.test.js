@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { teamAverageOf } from './balance.js'
 import { slotMarks, startSlotMarks, columnAverage, MARK_CLASS, SCORE_CLASS, WRONG_CLASS, AVG_CLASS, META_CLASS } from './slot-marks.js'
 import { setLanguage } from './i18n.js'
 
@@ -492,7 +493,7 @@ test('wrong team: removed when the lobby is not shown', () => {
 const headerOf = (c, col) => c.lobby.querySelector(col === 0 ? '.custom-game-team-one' : '.custom-game-team-two').querySelector('.team-header')
 const avgOf = (c, col) => headerOf(c, col).querySelectorAll('.' + AVG_CLASS)
 
-test('team average: label then toned number inside the header, over ready non-none ratings only', () => {
+test('team average: label then toned number inside the header, once every seated player is ready (no games counts as neutral)', () => {
   setLanguage('en')
   const c = fakeClient()
   seat(c, 0, 0, 111)
@@ -501,7 +502,11 @@ test('team average: label then toned number inside the header, over ready non-no
   seat(c, 0, 3, 444)
   c.fill(c.columns[0], 4, true)
   const players = [111, 222, 333, 444].map(id => ({ puuid: 'p' + id, summonerId: id }))
-  scoreGlue(c, players, { p111: ready(70), p222: ready(51, 'few'), p333: ready(0, 'none'), p444: { state: 'loading' } })
+  const infos = { p111: ready(70), p222: ready(51, 'few'), p333: ready(50, 'none'), p444: { state: 'loading' } }
+  const s = scoreGlue(c, players, infos)
+  assert.equal(avgOf(c, 0).length, 0, 'a rating still loading: no average')
+  infos.p444 = ready(73)
+  s.tick()
   const span = avgOf(c, 0)
   assert.equal(span.length, 1)
   assert.equal(span[0].parentNode, headerOf(c, 0))
@@ -573,6 +578,18 @@ test('columnAverage: rounds the mean of the seated, ready, rated players', () =>
   const col = c.lobby.querySelector('.custom-game-team-one')
   assert.equal(columnAverage(col, players, id => ({ a: ready(50), b: ready(51) })[id]), 51)
   assert.equal(columnAverage(col, players, () => undefined), null)
+  assert.equal(columnAverage(col, players, id => ({ a: ready(50) })[id]), null, 'one missing rating: no average')
+  assert.equal(columnAverage(col, players, id => ({ a: ready(50), b: ready(50, 'none') })[id]), 50, 'no games counts as 50')
+})
+
+test('the lobby header and the preview use one average rule', () => {
+  const c = fakeClient()
+  seat(c, 0, 0, 111)
+  seat(c, 0, 1, 222)
+  const players = [{ puuid: 'a', summonerId: 111 }, { puuid: 'b', summonerId: 222 }]
+  const infos = { a: ready(66), b: ready(50, 'none') }
+  const col = c.lobby.querySelector('.custom-game-team-one')
+  assert.equal(columnAverage(col, players, id => infos[id]), teamAverageOf(['a', 'b'], id => infos[id]))
 })
 
 // --- KDA and play style after the score
