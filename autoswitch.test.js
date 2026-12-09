@@ -682,7 +682,7 @@ test('the plan is read with auto switch off, kept per lobby and cleared on a lob
   await auto.onLobby(roster, lobbyOf())
   assert.equal(plans.length, 0)
   await auto.onChatEvent({ uri: CHAT, eventType: 'Create' })
-  assert.deepEqual(plans, [{ lobbyKey: roster.lobbyKey, team1: ['Me', 'B'], team2: ['C'] }])
+  assert.deepEqual(plans, [{ lobbyKey: roster.lobbyKey, team1: ['Me', 'B'], team2: ['C'], sender: 'sender' }])
   // The same read again reports nothing new.
   await auto.onChatEvent({ uri: CHAT, eventType: 'Create' })
   assert.equal(plans.length, 1)
@@ -789,4 +789,26 @@ test('parseTeamLine reads numbered lines, names with digits and spaces included'
 test('parseTeamLine reads Korean team lines', () => {
   assert.deepEqual(parseTeamLine('[1팀] 1. Ann 2. Bob'), { team: 'blue', names: ['Ann', 'Bob'] })
   assert.deepEqual(parseTeamLine('[2팀] 1. 페이커'), { team: 'red', names: ['페이커'] })
+})
+
+test('a newer post from another player replaces the plan and names its sender', async () => {
+  const plans = []
+  const state = { messages: [msg(1, '[Team 1] 1. Me 2. B', T0 + 1, { from: 'me', nonce: 'AAA' }), msg(2, '[Team 2] 1. C', T0 + 2, { from: 'me', nonce: 'AAA' })] }
+  const fetchFn = async url => {
+    const json = body => ({ ok: true, status: 200, json: async () => body })
+    if (url === '/lol-summoner/v1/current-summoner') return json({ puuid: 'me', gameName: 'Me', tagLine: 'NA1' })
+    if (url === '/lol-chat/v1/conversations') return json([{ id: 'c1', type: 'customGame' }])
+    if (url === '/lol-chat/v1/conversations/c1/messages') return json(state.messages)
+    throw new Error('unexpected ' + url)
+  }
+  const auto = createAutoSwitch({ fetchFn, now: () => T0, onPlan: p => plans.push(p) })
+  await auto.onLobby(rosterOf({ blue: ['me'], red: [] }), lobbyOf())
+  await auto.onChatEvent({ uri: CHAT, eventType: 'Create' })
+  assert.equal(plans.at(-1).sender, 'me')
+  state.messages.push(
+    msg(3, '[Team 1] 1. C', T0 + 10, { from: 'other', nonce: 'BBB' }),
+    msg(4, '[Team 2] 1. Me 2. B', T0 + 11, { from: 'other', nonce: 'BBB' })
+  )
+  await auto.onChatEvent({ uri: CHAT, eventType: 'Create' })
+  assert.deepEqual(plans.at(-1), { lobbyKey: 'party', team1: ['C'], team2: ['Me', 'B'], sender: 'other' })
 })

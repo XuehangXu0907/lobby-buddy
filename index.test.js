@@ -32,6 +32,7 @@ import {
   wrongTeamPlayers,
   reminderText,
   reminderSplit,
+  afterNewPlan,
   createCooldown,
   badgeIdsToLoad,
   isInvited,
@@ -592,6 +593,21 @@ test('pendingMoves does not guess an ambiguous short name from a chat plan', () 
 test('pendingMoves: no split or roster gives nothing', () => {
   assert.deepEqual(pendingMoves(null, lobbyOf([player('a', 'blue')]), id => id), [])
   assert.deepEqual(pendingMoves({ blue: ['a'], red: [] }, null, id => id), [])
+})
+
+test('afterNewPlan: a post by someone else drops the local result and an open candidate', () => {
+  const local = { result: { blue: ['a'], red: ['b'] }, candidate: { blue: ['b'], red: ['a'] } }
+  const plan = { lobbyKey: 'k', team1: ['B'], team2: ['A'], sender: 'other' }
+  assert.deepEqual(afterNewPlan(plan, local, 'me'), { result: null, candidate: null })
+  // A plan whose sender is unknown is someone else's too.
+  assert.deepEqual(afterNewPlan({ ...plan, sender: null }, local, 'me'), { result: null, candidate: null })
+  assert.deepEqual(afterNewPlan(plan, local, null), { result: null, candidate: null })
+})
+
+test('afterNewPlan: our own post, or no plan, keeps the local state', () => {
+  const local = { result: { blue: ['a'], red: ['b'] }, candidate: null }
+  assert.equal(afterNewPlan({ lobbyKey: 'k', team1: ['A'], team2: [], sender: 'me' }, local, 'me'), local)
+  assert.equal(afterNewPlan(null, local, 'me'), local)
 })
 
 test('reminderSplit prefers a current result, else the chat plan of this lobby', () => {

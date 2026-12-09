@@ -195,6 +195,19 @@ function matchMisplaced(split, roster, nameOf) {
   return moves
 }
 
+// What a team post newly read from the lobby chat does to this client's own
+// shuffle. The newest verified post is the plan for everyone in the lobby, so a
+// post by anyone else (someone shuffled again on their client) drops the local
+// result and an open preview's candidate: seat marks, wrong-team tags and
+// reminders then follow that post. Our own post says what the result says and
+// keeps it; so does a null plan (lobby left or changed, handled elsewhere).
+// local is { result, candidate }; returns the new { result, candidate }.
+export function afterNewPlan(plan, local, myPuuid) {
+  if (!plan) return local
+  if (myPuuid && plan.sender === myPuuid) return local
+  return { result: null, candidate: null }
+}
+
 // The split a reminder and the lobby's seat marks are based on: the local result while it is current,
 // otherwise the plan read from the chat for this lobby, otherwise null.
 export function reminderSplit(result, teamPlan, roster) {
@@ -339,8 +352,10 @@ let ratings = null
 let settings = null
 let ratingsKey = null
 let autoSwitch = null
-// The team plan read from the lobby chat: { lobbyKey, team1, team2 } or null.
+// The team plan read from the lobby chat: { lobbyKey, team1, team2, sender } or null.
 let teamPlan = null
+// This client's puuid once it has posted teams (to tell its own posts from others').
+let myPuuid = null
 const remindCooldown = createCooldown(5000, () => render())
 // Nobody shuffles for 20 s after a split was posted to the lobby chat.
 const shuffleLock = createShuffleLock({ onChange: () => render() })
@@ -890,6 +905,7 @@ function withTimeout(promise, ms, fallback) {
 async function loadHistory() {
   const puuid = await currentPuuid()
   if (!puuid) return historyGames
+  myPuuid = puuid
   if (!historyFetch) historyFetch = fetchWithTimeout(15000)
   historyGames = await recentCustomTeams(puuid, historyFetch, { gameCache: ratings ? ratings.gameCache : undefined })
   return historyGames
@@ -959,6 +975,7 @@ async function postSplit(split) {
   if (!lines.length) return false
   const partyId = roster.lobbyKey
   const puuid = await currentPuuid()
+  if (puuid) myPuuid = puuid
   const signed = signTeamLines(lines, { puuid, partyId, random: cryptoRandom })
   if (!signed) {
     toastError(t('toastNoSignature'))
@@ -1143,6 +1160,12 @@ export function load() {
       fetchFn: fetchWithTimeout(15000),
       onPlan: plan => {
         teamPlan = plan
+        const next = afterNewPlan(plan, { result, candidate }, myPuuid)
+        if (next.result === result && next.candidate === candidate) return
+        result = next.result
+        // render() closes the preview once the candidate is gone.
+        candidate = next.candidate
+        render()
       },
       onTeamPost: start => shuffleLock.postedAt(start),
       onIgnored: notifyIgnored,

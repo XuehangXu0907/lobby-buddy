@@ -66,6 +66,12 @@ export function teamPostOf(message, partyId) {
 // verified post. The other side counts when the same sender posted it in the
 // same send (same nonce). The names are as posted: short, or with #tag when ambiguous.
 export function planFrom(messages, partyId) {
+  const found = newestPlan(messages, partyId)
+  return found ? found.plan : null
+}
+
+// planFrom's plan with the puuid of the player who posted it: { plan, sender } or null.
+function newestPlan(messages, partyId) {
   const posts = []
   let order = 0
   for (const message of messages || []) {
@@ -85,7 +91,7 @@ export function planFrom(messages, partyId) {
     plan[key(other.line.team)] = other.line.names
     break
   }
-  return plan
+  return { plan, sender: newest.sender }
 }
 
 // The newest team-looking line in the chat when it does not carry a valid code, else null.
@@ -231,9 +237,10 @@ export function createAutoSwitch({
     }
   }
 
-  // Reports the plan read from the chat (with the lobby's key), or null.
-  function setPlan(plan) {
-    const next = plan && roster ? { lobbyKey: roster.lobbyKey, team1: plan.team1, team2: plan.team2 } : null
+  // Reports the plan read from the chat (with the lobby's key and the puuid of
+  // the player who posted it), or null.
+  function setPlan(plan, sender = null) {
+    const next = plan && roster ? { lobbyKey: roster.lobbyKey, team1: plan.team1, team2: plan.team2, sender } : null
     const text = JSON.stringify(next)
     if (text === planText) return
     planText = text
@@ -419,7 +426,8 @@ export function createAutoSwitch({
     setIgnored(ignoredLine !== null, ignoredLine ? messageKey(ignoredLine) : null)
     if (!summoner) return
     // The plan is read whatever the auto switch setting is.
-    setPlan(planFrom(list, partyId))
+    const newest = newestPlan(list, partyId)
+    setPlan(newest ? newest.plan : null, newest ? newest.sender : null)
     if (!enabled) return
     const labels = [summoner.gameName, summoner.tagLine ? `${summoner.gameName}#${summoner.tagLine}` : null].filter(Boolean)
     const since = Math.max(enabledAt, enteredAt, armedAt)
