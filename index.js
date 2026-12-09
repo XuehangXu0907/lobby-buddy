@@ -14,6 +14,7 @@ import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
 import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearchView, SEARCH_ID, SEARCH_INLINE_ID } from './player-search.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
+import { readChampSelectTeam, startChampSelectBadges } from './champ-select-badges.js'
 import { createChampionStyles } from './champion-style.js'
 import { createChampionNames } from './champion-picks.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
@@ -296,6 +297,8 @@ const NO_LOBBY = Symbol('no-lobby')
 const LOBBY_PATH = '/lol-lobby/v2/lobby'
 const PHASE_PATH = '/lol-gameflow/v1/gameflow-phase'
 const CHAT_PATH = '/lol-chat/v1/conversations'
+const CHAMP_SELECT_PATH = '/lol-champ-select/v1/session'
+const FLOW_PATH = '/lol-gameflow/v1/session'
 
 let roster = null
 let result = null
@@ -643,10 +646,10 @@ export function badgeIdsToLoad(members, shown) {
   return shown && members ? members.map(m => m.puuid) : null
 }
 
-// Loads the ratings shown on lobby banners, once per set of members (and not
-// at all while Show ratings is off: switching it on loads them).
+// Loads the ratings shown on lobby banners and champ select rows, once per set
+// of players (and not at all while Show ratings is off: switching it on loads them).
 function loadBadgeRatings() {
-  const ids = ratings ? badgeIdsToLoad(badgeMembers, ratingsShown(settings)) : null
+  const ids = ratings ? badgeIdsToLoad(shownBadgeMembers(badgeMembers, csTeam), ratingsShown(settings)) : null
   if (!ids) {
     badgeKey = null
     return
@@ -674,6 +677,7 @@ function onRatingsChanged() {
   try {
     if (marksView) marksView.tick()
     if (badges) badges.tick()
+    if (csBadges) csBadges.tick()
   } catch (e) {
     console.warn('[lobby-buddy] ratings refresh failed', e)
   }
@@ -816,6 +820,29 @@ let championStyles = null
 let championNames = null
 let badgeKey = null
 let badges = null
+// Champion select: whether this one is an ARAM Mayhem game (null until read,
+// 'reading', 'mayhem' or 'other'), its latest session, the own team shown on
+// its rows (readChampSelectTeam) or null, and the glue.
+let csMode = null
+let csSession = null
+let csTeam = null
+let csSeq = 0
+let csBadges = null
+
+// Whether a gameflow session is an ARAM Mayhem game (matchmade or custom).
+export function isMayhemFlow(flow) {
+  const data = flow && flow.gameData
+  const queue = data && data.queue
+  return !!(queue && queue.gameMode === 'KIWI')
+}
+
+// The players whose ratings badges show: lobby banner members and the champ
+// select team together, or null when neither is shown.
+export function shownBadgeMembers(lobbyMembers, team) {
+  if (!lobbyMembers && !team) return null
+  const seen = new Set()
+  return [...(lobbyMembers || []), ...(team || [])].filter(m => !seen.has(m.puuid) && seen.add(m.puuid))
+}
 
 // The rating overlays (badges, row scores, team averages) can be switched off;
 // the shuffle preview always shows them.
@@ -1033,14 +1060,68 @@ function onAction(name) {
   else if (name === 'find' && searchPopup) searchPopup.toggle()
 }
 
+function onPhase(value) {
+  phase = typeof value === 'string' ? value : null
+  followChampSelect()
+  render()
+}
+
+async function readJson(path) {
+  try {
+    const res = await fetchWithTimeout(10000)(path)
+    return res.ok ? await res.json() : null
+  } catch (e) {
+    return null
+  }
+}
+
+// Entering champion select reads whether it is a Mayhem game and its session;
+// leaving it drops the team (its row badges go with it).
+function followChampSelect() {
+  if (phase !== 'ChampSelect') {
+    csSeq++
+    const had = csTeam !== null
+    csMode = null
+    csSession = null
+    csTeam = null
+    if (had) {
+      loadBadgeRatings()
+      onRatingsChanged()
+    }
+    return
+  }
+  if (csMode !== null) return
+  csMode = 'reading'
+  const seq = ++csSeq
+  Promise.all([readJson(FLOW_PATH), csSession ? Promise.resolve(null) : readJson(CHAMP_SELECT_PATH)])
+    .then(([flow, session]) => {
+      if (seq !== csSeq) return
+      csMode = isMayhemFlow(flow) ? 'mayhem' : 'other'
+      // A session event that arrived meanwhile is newer.
+      if (!csSession && session) csSession = session
+      updateChampSelectTeam()
+    })
+    .catch(e => console.warn('[lobby-buddy] champ select read failed', e))
+}
+
+function onChampSelectSession(session) {
+  csSession = session
+  updateChampSelectTeam()
+}
+
+function updateChampSelectTeam() {
+  const team = csMode === 'mayhem' && phase === 'ChampSelect' ? readChampSelectTeam(csSession) : null
+  const key = team => (team ? team.map(m => m.puuid + '|' + m.name + '|' + m.self).join(';') : '')
+  if (key(team) === key(csTeam)) return
+  csTeam = team
+  loadBadgeRatings()
+  onRatingsChanged()
+}
+
 async function fetchInitialPhase() {
   try {
     const res = await fetch(PHASE_PATH)
-    if (res.ok && !sawPhaseEvent) {
-      const value = await res.json()
-      phase = typeof value === 'string' ? value : null
-      render()
-    }
+    if (res.ok && !sawPhaseEvent) onPhase(await res.json())
   } catch (e) {
     console.warn('[lobby-buddy] phase fetch failed', e)
   }
@@ -1082,13 +1163,21 @@ export function init(context) {
         console.warn('[lobby-buddy] chat event failed', e)
       }
     })
+    context.socket.observe(CHAMP_SELECT_PATH, event => {
+      try {
+        const session = eventPayload(event, CHAMP_SELECT_PATH)
+        if (session === undefined) return
+        onChampSelectSession(session)
+      } catch (e) {
+        console.warn('[lobby-buddy] champ select event failed', e)
+      }
+    })
     context.socket.observe(PHASE_PATH, event => {
       try {
         const value = eventPayload(event, PHASE_PATH)
         if (value === undefined) return
         sawPhaseEvent = true
-        phase = typeof value === 'string' ? value : null
-        render()
+        onPhase(value)
       } catch (e) {
         console.warn('[lobby-buddy] phase event failed', e)
       }
@@ -1187,6 +1276,18 @@ export function load() {
       })
     } catch (e) {
       console.warn('[lobby-buddy] lobby badges start failed', e)
+    }
+    try {
+      csBadges = startChampSelectBadges({
+        doc: document,
+        win: window,
+        getTeam: () => (ratingsShown(settings) ? csTeam : null),
+        getInfo: id => (ratings ? ratings.get(id) : undefined),
+        getType: id => (championStyles ? championStyles.get(id) : undefined),
+        getName: id => (championNames ? championNames.get(id) : undefined)
+      })
+    } catch (e) {
+      console.warn('[lobby-buddy] champ select badges start failed', e)
     }
     try {
       // The hover card of the badges and the custom lobby scores.
