@@ -6,6 +6,7 @@ import { reattach } from './index.js'
 import { badgeView } from './lobby-badges.js'
 import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
+import { watchDom } from './dom-watch.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
 export const MARK_STYLE_ID = 'room-shuffle-marks-style'
@@ -347,11 +348,14 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
     }
   }
   const timer = win.setInterval(tick, MARK_POLL_MS)
+  // Follow the client's re-renders at once; the poll stays as a fallback.
+  const unwatch = watchDom(win, doc, tick)
   tick()
   return {
     tick,
     stop: () => {
       win.clearInterval(timer)
+      unwatch()
       sweepAvg()
       sweepMeta()
     }

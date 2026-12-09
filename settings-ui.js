@@ -7,6 +7,7 @@ import { escapeHtml, clampPosition, reattach } from './index.js'
 import { t, onLanguageChange } from './i18n.js'
 import { ACTIONS_ID } from './action-buttons.js'
 import { LANGUAGE_CHOICES } from './settings.js'
+import { watchDom } from './dom-watch.js'
 
 export const BUTTON_ID = 'room-shuffle-settings'
 export const POPOVER_ID = 'room-shuffle-settings-pop'
@@ -362,6 +363,9 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     win.addEventListener('resize', safeLayout)
 
     safeLayout()
+    // Show, hide and move with the client's screens at once (the gear, and
+    // through onPlace the buttons, preview and search); the poll stays as a fallback.
+    watchDom(win, doc, pollTick)
   } catch (e) {
     console.warn('[room-shuffle] settings button failed', e)
   }

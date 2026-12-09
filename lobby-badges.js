@@ -6,6 +6,7 @@
 
 import { reattach, ratingTitle } from './index.js'
 import { t } from './i18n.js'
+import { watchDom } from './dom-watch.js'
 import { playerMeta, metaTitleLines } from './champion-style.js'
 
 export const BADGE_CLASS = 'rs-lobby-badge'
@@ -160,6 +161,14 @@ export function startLobbyBadges({ doc, win, getMembers, getInfo, getType }) {
     }
   }
   const timer = win.setInterval(tick, BADGE_POLL_MS)
+  // Follow the client's re-renders at once; the poll stays as a fallback.
+  const unwatch = watchDom(win, doc, tick)
   tick()
-  return { tick, stop: () => win.clearInterval(timer) }
+  return {
+    tick,
+    stop: () => {
+      win.clearInterval(timer)
+      unwatch()
+    }
+  }
 }
