@@ -1,18 +1,21 @@
-﻿# Installs or updates the room-shuffle plugin for Pengu Loader from the latest
+﻿# Installs or updates the Lobby Buddy (lobby-buddy) plugin for Pengu Loader from the latest
 # GitHub release. Run it through install-update.cmd (double-click). It finds the
 # Pengu Loader folder, downloads the newest release zip and copies the plugin
-# into <Pengu Loader>\plugins\room-shuffle. Nothing else on the computer changes.
+# into <Pengu Loader>\plugins\lobby-buddy and removes the old room-shuffle folder.
+# Nothing else on the computer changes.
 #
 # Usage: install-update.cmd            (or: powershell -ExecutionPolicy Bypass -File install-update.ps1)
 #        install-update.ps1 -PenguDir "D:\Pengu Loader"   to skip the search
-#        install-update.ps1 -ZipPath room-shuffle-v1.2.0.zip   to install a downloaded zip
+#        install-update.ps1 -ZipPath lobby-buddy-v1.3.0.zip   to install a downloaded zip
 param(
     [string]$PenguDir = '',
     [string]$ZipPath = ''
 )
 $ErrorActionPreference = 'Stop'
-$Repo = 'XuehangXu0907/room-shuffle'
-$PluginName = 'room-shuffle'
+$Repo = 'XuehangXu0907/lobby-buddy'
+$PluginName = 'lobby-buddy'
+# The plugin's name before 1.3.0; its folder is removed after a successful install.
+$OldPluginName = 'room-shuffle'
 
 function Say([string]$zh, [string]$en) {
     Write-Host $zh
@@ -77,17 +80,17 @@ function Find-PenguDir {
 
 function Get-LatestZip([string]$work) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $headers = @{ 'User-Agent' = 'room-shuffle-installer'; 'Accept' = 'application/vnd.github+json' }
+    $headers = @{ 'User-Agent' = 'lobby-buddy-installer'; 'Accept' = 'application/vnd.github+json' }
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers
     $asset = $release.assets | Where-Object { $_.name -like "$PluginName-v*.zip" } | Select-Object -First 1
     if (-not $asset) { throw "The latest release ($($release.tag_name)) has no $PluginName zip." }
     $zip = Join-Path $work $asset.name
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'room-shuffle-installer' }
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'lobby-buddy-installer' }
     Say "已下载 $($asset.name)" "Downloaded $($asset.name)"
     return $zip
 }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ("room-shuffle-install-" + [guid]::NewGuid())
+$work = Join-Path ([IO.Path]::GetTempPath()) ("lobby-buddy-install-" + [guid]::NewGuid())
 try {
     if (-not $PenguDir) { $PenguDir = Find-PenguDir }
     if (-not (Test-PenguDir $PenguDir)) {
@@ -104,7 +107,7 @@ try {
             $zip = Get-LatestZip $work
         } catch {
             Say "下载失败：$($_.Exception.Message)" "Download failed: $($_.Exception.Message)"
-            Say "可以到 https://github.com/$Repo/releases 手动下载 zip，解压后把 room-shuffle 文件夹放进 $PenguDir\plugins。" "You can download the zip from https://github.com/$Repo/releases and put the room-shuffle folder into $PenguDir\plugins."
+            Say "可以到 https://github.com/$Repo/releases 手动下载 zip，解压后把 lobby-buddy 文件夹放进 $PenguDir\plugins。" "You can download the zip from https://github.com/$Repo/releases and put the lobby-buddy folder into $PenguDir\plugins."
             exit 1
         }
     }
@@ -132,7 +135,17 @@ try {
     $version = ''
     $index = Get-Content -LiteralPath (Join-Path $target 'index.js') -Raw
     if ($index -match "export const VERSION = '([0-9.]+)'") { $version = $Matches[1] }
-    Say "已安装随机分队 $version 到 $target" "Installed room shuffle $version to $target"
+    Say "已安装开黑助手 $version 到 $target" "Installed Lobby Buddy $version to $target"
+    # The plugin was called room-shuffle before: its folder would draw a second gear, so it goes.
+    $old = Join-Path (Join-Path $PenguDir 'plugins') $OldPluginName
+    if (Test-Path -LiteralPath $old) {
+        if ((Get-Item -LiteralPath $old -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            Say "旧版 $OldPluginName 文件夹是一个链接，已保留，请自行处理：$old" "The old $OldPluginName folder is a link, so it was left in place; remove it yourself: $old"
+        } else {
+            Remove-Item -LiteralPath $old -Recurse -Force
+            Say '已删除旧版 room-shuffle 文件夹' 'Removed the old room-shuffle folder'
+        }
+    }
     Say '如果英雄联盟客户端开着，重启客户端后生效。' 'Restart the League client if it is open.'
 }
 catch {

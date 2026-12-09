@@ -1,4 +1,6 @@
-# room-shuffle
+# Lobby Buddy（开黑助手）
+
+原名 room-shuffle，安装脚本会自动删除旧的 room-shuffle 文件夹。
 
 [English](README.md) | 简体中文
 
@@ -16,11 +18,11 @@
 ## 安装
 
 1. 安装 [Pengu Loader](https://pengu.lol) 1.1 或更新的版本。
-2. 从 [Releases](https://github.com/XuehangXu0907/room-shuffle/releases) 下载最新的 `room-shuffle-v*.zip`，解压后双击 `room-shuffle\install-update.cmd`。它会自动找到 Pengu Loader，把最新版本装进它的 `plugins` 文件夹。
-   也可以自己把 `room-shuffle` 文件夹复制到 `<Pengu Loader>\plugins` 里。
+2. 从 [Releases](https://github.com/XuehangXu0907/lobby-buddy/releases) 下载最新的 `lobby-buddy-v*.zip`，解压后双击 `lobby-buddy\install-update.cmd`。它会自动找到 Pengu Loader，把最新版本装进它的 `plugins` 文件夹。
+   也可以自己把 `lobby-buddy` 文件夹复制到 `<Pengu Loader>\plugins` 里。
 3. 重启英雄联盟客户端。
 
-更新：双击 `<Pengu Loader>\plugins\room-shuffle` 里的 `install-update.cmd`。插件每天最多检查一次本仓库的 `version.json`，有新版本时会提示。同一个房间里的人最好用同一个版本。
+更新：双击 `<Pengu Loader>\plugins\lobby-buddy` 里的 `install-update.cmd`。插件每天最多检查一次本仓库的 `version.json`，有新版本时会提示。同一个房间里的人最好用同一个版本。
 
 ## 评分怎么算
 

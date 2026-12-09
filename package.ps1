@@ -1,4 +1,4 @@
-# Build the zip to send to friends: room-shuffle\ with every *.js module in this
+# Build the zip to send to friends: lobby-buddy\ with every *.js module in this
 # folder (test files excluded), README.txt and the installer (install-update.cmd/.ps1).
 # Runs all unit tests (*.test.js) first and stops if any fail. The zip is named after the
 # VERSION constant in index.js; bump it there before packaging a new release.
@@ -23,8 +23,8 @@ if ($testExit -ne 0) {
     throw 'Unit tests failed; nothing was packaged.'
 }
 
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("room-shuffle-" + [guid]::NewGuid())
-$pluginDir = Join-Path $stage 'room-shuffle'
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("lobby-buddy-" + [guid]::NewGuid())
+$pluginDir = Join-Path $stage 'lobby-buddy'
 try {
     New-Item -ItemType Directory -Force $pluginDir | Out-Null
     Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File |
@@ -38,7 +38,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $pluginDir 'README.txt'), $readme, (New-Object Text.UTF8Encoding $true))
 
     New-Item -ItemType Directory -Force $OutDir | Out-Null
-    $zip = Join-Path (Resolve-Path $OutDir) "room-shuffle-v$version.zip"
+    $zip = Join-Path (Resolve-Path $OutDir) "lobby-buddy-v$version.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -LiteralPath $pluginDir -DestinationPath $zip
     Write-Output "Packaged v$version -> $zip"

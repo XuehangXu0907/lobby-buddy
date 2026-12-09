@@ -1,4 +1,5 @@
-随机分队（Pengu Loader 插件）  版本 {{VERSION}}
+Lobby Buddy（开黑助手，Pengu Loader 插件）  版本 {{VERSION}}
+原名 room-shuffle，安装脚本会自动删除旧的 room-shuffle 文件夹。
 
 用途：在英雄联盟的自定义房间里，按评分把房间里的玩家分成两队，并可以把结果发到房间聊天。
 另外有几个可选的小工具，默认全部关闭。
@@ -8,15 +9,15 @@
 需要：已经安装 Pengu Loader 1.1 或更新的版本。
 
 安装或更新：
-- 一键：先装好 Pengu Loader（https://pengu.lol），解压 zip，双击 room-shuffle 文件夹里的
+- 一键：先装好 Pengu Loader（https://pengu.lol），解压 zip，双击 lobby-buddy 文件夹里的
   install-update.cmd。它会自动找到 Pengu Loader，从 GitHub 下载最新版本装进 plugins 文件夹。
-  以后更新，双击 pluginsoom-shuffle 里的 install-update.cmd 即可。
-- 手动：把整个 room-shuffle 文件夹放进 Pengu Loader 安装目录下的 plugins 文件夹
-  （更新时直接覆盖旧的 room-shuffle 文件夹），然后重启英雄联盟客户端。
+  以后更新，双击 plugins\lobby-buddy 里的 install-update.cmd 即可。
+- 手动：把整个 lobby-buddy 文件夹放进 Pengu Loader 安装目录下的 plugins 文件夹
+  （更新时直接覆盖旧的 lobby-buddy 文件夹），然后重启英雄联盟客户端。
 - 版本号在设置（齿轮）里。插件每天最多检查一次 GitHub 上的新版本（只读取一个版本号文件），
   有新版本时会提醒，设置里的版本号旁边也会显示。
 - 房间里所有人最好用同一个版本：分队消息带校验码，版本不同可能互相不认。
-- 下载页：https://github.com/XuehangXu0907/room-shuffle/releases
+- 下载页：https://github.com/XuehangXu0907/lobby-buddy/releases
 
 使用：
 - 自定义房间里，齿轮左边有三个按钮：随机分队、提醒换边、搜索&邀请。分队结果直接显示在客户端的名单上（空位标名字，坐错的人标「进错队」）。

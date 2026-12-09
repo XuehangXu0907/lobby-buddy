@@ -1,4 +1,6 @@
-# room-shuffle
+# Lobby Buddy
+
+Formerly room-shuffle. The installer removes the old room-shuffle folder.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -16,11 +18,11 @@ A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies,
 ## Install
 
 1. Install [Pengu Loader](https://pengu.lol) 1.1 or newer.
-2. Download the latest `room-shuffle-v*.zip` from [Releases](https://github.com/XuehangXu0907/room-shuffle/releases), unzip it and double-click `room-shuffle\install-update.cmd`. It finds Pengu Loader and installs the newest release into its `plugins` folder.
-   Or copy the `room-shuffle` folder into `<Pengu Loader>\plugins` yourself.
+2. Download the latest `lobby-buddy-v*.zip` from [Releases](https://github.com/XuehangXu0907/lobby-buddy/releases), unzip it and double-click `lobby-buddy\install-update.cmd`. It finds Pengu Loader and installs the newest release into its `plugins` folder.
+   Or copy the `lobby-buddy` folder into `<Pengu Loader>\plugins` yourself.
 3. Restart the League client.
 
-To update, double-click `install-update.cmd` in `<Pengu Loader>\plugins\room-shuffle`. The plugin checks this repository's `version.json` at most once a day and tells you when a newer release exists. Everyone in a lobby should use the same version.
+To update, double-click `install-update.cmd` in `<Pengu Loader>\plugins\lobby-buddy`. The plugin checks this repository's `version.json` at most once a day and tells you when a newer release exists. Everyone in a lobby should use the same version.
 
 ## Rating
 
