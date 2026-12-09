@@ -992,7 +992,8 @@ export function load() {
         doc: document,
         win: window,
         getMembers: () => badgeMembers,
-        getInfo: id => (ratings ? ratings.get(id) : undefined)
+        getInfo: id => (ratings ? ratings.get(id) : undefined),
+        getType: id => (championStyles ? championStyles.get(id) : undefined)
       })
     } catch (e) {
       console.warn('[room-shuffle] lobby badges start failed', e)
