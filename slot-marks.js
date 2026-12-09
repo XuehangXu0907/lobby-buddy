@@ -34,9 +34,11 @@ const MARK_CSS =
   '.rs-slot-mark{margin-left:12px;color:#c8aa6e;font-size:13px;opacity:.9;white-space:nowrap;' +
   'overflow:hidden;text-overflow:ellipsis;pointer-events:none}' +
   // The score and tag take room the client did not plan for: keep the name on
-  // one line and let the row's left half spill into the empty middle of the row.
+  // one line (cut with an ellipsis past 150 px, so score, KDA and tag stay clear
+  // of the rank column) and let the row's left half spill into the empty middle of the row.
   '.custom-lobby-show li.custom-game-team-member .custom-member-info-left{overflow:visible}' +
-  '.custom-lobby-show li.custom-game-team-member .custom-member-name{white-space:nowrap;flex:none}'
+  '.custom-lobby-show li.custom-game-team-member .custom-member-name{white-space:nowrap;flex:none;' +
+  'max-width:150px;overflow:hidden;text-overflow:ellipsis}'
 
 const LOBBY = '.custom-root.custom-lobby-show'
 const COLUMNS = ['.custom-game-team-one', '.custom-game-team-two']
