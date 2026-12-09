@@ -21,23 +21,22 @@ const DISPLAY_FONT = 'var(--font-display, "LoL Display", serif)'
 const BODY_FONT = 'var(--font-body, "LoL Body", sans-serif)'
 // Quiet on purpose: small text with a soft shadow, no plate or lines (the
 // user found the plate too prominent on the banner).
-export const badgeCss = cls =>
-  `.${cls}{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;display:flex;` +
+const BADGE_CSS =
+  '.rs-lobby-badge{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;display:flex;' +
   'flex-direction:row;align-items:baseline;gap:0;padding:0;white-space:nowrap;background:none;' +
   `font-family:${BODY_FONT};color:#a09b8c;opacity:.9;` +
   'text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.8);pointer-events:auto}' +
-  `.${cls} .rs-label{margin-right:3px;font-size:9px;font-weight:600;color:#a09b8c;text-transform:uppercase}` +
-  `.${cls} .rs-tone-high,.${cls} .rs-tone-mid,.${cls} .rs-tone-low{` +
+  `.rs-lobby-badge .rs-label{margin-right:3px;font-size:9px;font-weight:600;color:#a09b8c;text-transform:uppercase}` +
+  `.rs-lobby-badge .rs-tone-high,.rs-lobby-badge .rs-tone-mid,.rs-lobby-badge .rs-tone-low{` +
   `font-family:${DISPLAY_FONT};font-size:12px;font-weight:700}` +
-  `.${cls} .rs-tone-high{color:#0ac8b9}` +
-  `.${cls} .rs-tone-mid{color:#c8aa6e}` +
-  `.${cls} .rs-tone-low{color:#e84057}` +
-  `.${cls} .rs-dim{font-size:10px;font-weight:400;color:#a09b8c}` +
-  `.${cls} .rs-note{margin-left:5px}` +
-  `.${cls} .rs-part{font-size:10px;font-weight:600;color:#a09b8c}` +
-  `.${cls} .rs-val{color:#cdbe91}` +
-  `.${cls} .rs-sep{margin:0 4px;font-size:10px;font-weight:600;color:#5b5a56}`
-const BADGE_CSS = badgeCss(BADGE_CLASS)
+  '.rs-lobby-badge .rs-tone-high{color:#0ac8b9}' +
+  '.rs-lobby-badge .rs-tone-mid{color:#c8aa6e}' +
+  '.rs-lobby-badge .rs-tone-low{color:#e84057}' +
+  '.rs-lobby-badge .rs-dim{font-size:10px;font-weight:400;color:#a09b8c}' +
+  '.rs-lobby-badge .rs-note{margin-left:5px}' +
+  '.rs-lobby-badge .rs-part{font-size:10px;font-weight:600;color:#a09b8c}' +
+  '.rs-lobby-badge .rs-val{color:#cdbe91}' +
+  '.rs-lobby-badge .rs-sep{margin:0 4px;font-size:10px;font-weight:600;color:#5b5a56}'
 
 // The champion icons: two groups (most played on the left, best win rate on
 // the right), each a small label over three round icons with a caption under
@@ -47,24 +46,23 @@ export const PICKS_WIDTH = 156
 // Room kept between the icons and the banner's edges; a banner narrower than
 // PICKS_WIDTH plus twice this shows the icons scaled down to fit.
 export const PICKS_EDGE = 6
-export const picksCss = cls =>
-  `.${cls}{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;width:${PICKS_WIDTH}px;` +
+const PICKS_CSS =
+  `.rs-lobby-picks{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;width:${PICKS_WIDTH}px;` +
   'transform-origin:50% 0;' +
   'display:flex;flex-direction:row;justify-content:space-between;pointer-events:none;' +
   `font-family:${BODY_FONT};text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.8)}` +
-  `.${cls} .rs-pick-group{display:flex;flex-direction:column;align-items:center;row-gap:2px}` +
-  `.${cls} .rs-pick-most{margin-right:auto}` +
-  `.${cls} .rs-pick-best{margin-left:auto}` +
-  `.${cls} .rs-pick-label{font-size:9px;font-weight:600;line-height:10px;color:#a09b8c;text-transform:uppercase}` +
-  `.${cls} .rs-pick-icons{display:flex;flex-direction:row;column-gap:1px}` +
-  `.${cls} .rs-pick{display:flex;flex-direction:column;align-items:center;width:20px;pointer-events:auto}` +
-  `.${cls} .rs-pick img{display:block;box-sizing:border-box;width:18px;height:18px;border-radius:50%;` +
+  '.rs-lobby-picks .rs-pick-group{display:flex;flex-direction:column;align-items:center;row-gap:2px}' +
+  '.rs-lobby-picks .rs-pick-most{margin-right:auto}' +
+  '.rs-lobby-picks .rs-pick-best{margin-left:auto}' +
+  '.rs-lobby-picks .rs-pick-label{font-size:9px;font-weight:600;line-height:10px;color:#a09b8c;text-transform:uppercase}' +
+  '.rs-lobby-picks .rs-pick-icons{display:flex;flex-direction:row;column-gap:1px}' +
+  '.rs-lobby-picks .rs-pick{display:flex;flex-direction:column;align-items:center;width:20px;pointer-events:auto}' +
+  '.rs-lobby-picks .rs-pick img{display:block;box-sizing:border-box;width:18px;height:18px;border-radius:50%;' +
   'border:1px solid #785a28;box-shadow:0 0 0 1px rgba(1,10,19,.9)}' +
-  `.${cls} .rs-pick-cap{margin-top:1px;font-size:9px;font-weight:600;line-height:10px;color:#a09b8c;white-space:nowrap}` +
-  `.${cls} .rs-pick-cap.rs-tone-high{color:#0ac8b9}` +
-  `.${cls} .rs-pick-cap.rs-tone-mid{color:#c8aa6e}` +
-  `.${cls} .rs-pick-cap.rs-tone-low{color:#e84057}`
-const PICKS_CSS = picksCss(PICKS_CLASS)
+  '.rs-lobby-picks .rs-pick-cap{margin-top:1px;font-size:9px;font-weight:600;line-height:10px;color:#a09b8c;white-space:nowrap}' +
+  '.rs-lobby-picks .rs-pick-cap.rs-tone-high{color:#0ac8b9}' +
+  '.rs-lobby-picks .rs-pick-cap.rs-tone-mid{color:#c8aa6e}' +
+  '.rs-lobby-picks .rs-pick-cap.rs-tone-low{color:#e84057}'
 
 const BANNER = 'lol-regalia-parties-v2-element'
 const IDENTITY = '.player-identity-container'
@@ -108,14 +106,13 @@ export function badgeView(info, { bare = false, typeOf } = {}) {
   return view
 }
 
-export const badgeSignature = v =>
+const signature = v =>
   [v.text, v.tone || '', cardSignature(v.card), v.note, v.label, ...v.parts.map(p => p.label + '\u0002' + p.value)].join(
     '\u0001'
   )
 
-// Fills badge (one line: label, number, note, then the parts) with view.
-export function writeBadge(doc, badge, view) {
-  badge.setAttribute('data-sig', badgeSignature(view))
+function writeBadge(doc, badge, view) {
+  badge.setAttribute('data-sig', signature(view))
   setCard(badge, view.card)
   while (badge.firstChild) badge.removeChild(badge.firstChild)
   const add = (className, text) => {
@@ -150,8 +147,8 @@ function removeAll(list) {
 }
 
 // The icon box for view (a picksView, or null for none): one of existing when
-// it already shows view, else a new box of class cls (not yet in the page), or null.
-export function picksBox(doc, existing, view, cls = PICKS_CLASS) {
+// it already shows view, else a new box (not yet in the page), or null.
+function picksBox(doc, existing, view) {
   if (!view) return null
   const sig = JSON.stringify(view)
   const same = existing.find(el => el.getAttribute('data-sig') === sig)
@@ -163,7 +160,7 @@ export function picksBox(doc, existing, view, cls = PICKS_CLASS) {
     return el
   }
   const box = doc.createElement('div')
-  box.className = cls
+  box.className = PICKS_CLASS
   box.setAttribute('data-sig', sig)
   for (const row of view.rows) {
     const group = make('div', 'rs-pick-group rs-pick-' + row.key, box)
@@ -255,7 +252,7 @@ export function startLobbyBadges({ doc, win, getMembers, getInfo, getType, getNa
           Array.from(host.querySelectorAll('.' + cls)).filter(el => el.parentNode === host && el[OWNER_KEY] === banner)
         const info = getInfo(member.puuid)
         const view = badgeView(info, { typeOf: getType })
-        let badge = own(BADGE_CLASS).find(el => el.getAttribute('data-sig') === badgeSignature(view))
+        let badge = own(BADGE_CLASS).find(el => el.getAttribute('data-sig') === signature(view))
         if (!badge) {
           badge = doc.createElement('div')
           badge.className = BADGE_CLASS
