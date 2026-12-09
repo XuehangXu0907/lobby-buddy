@@ -4,6 +4,7 @@
 
 import { reattach } from './index.js'
 import { badgeView } from './lobby-badges.js'
+import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
@@ -12,11 +13,16 @@ export const MARK_POLL_MS = 500
 export const SCORE_CLASS = 'rs-row-score'
 export const WRONG_CLASS = 'rs-wrong-team'
 export const AVG_CLASS = 'rs-team-avg'
+export const META_CLASS = 'rs-row-meta'
 
 const SCORE_STYLE = 'margin-left:12px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;pointer-events:auto'
 const WRONG_STYLE =
   'margin-left:10px;padding:0 4px;font-size:11px;font-weight:700;line-height:16px;color:#e84057;' +
   'border:1px solid rgba(232,64,87,.55);border-radius:2px;white-space:nowrap;flex:none;pointer-events:auto'
+const META_STYLE =
+  'margin-left:8px;font-size:11px;font-weight:600;color:#a09b8c;white-space:nowrap;flex:none;pointer-events:auto'
+const META_VALUE_COLOR = '#cdbe91'
+const META_SEP_STYLE = 'margin:0 5px;color:#785a28'
 const AVG_STYLE = 'margin-left:12px;font-weight:700;white-space:nowrap;pointer-events:auto'
 const AVG_LABEL_STYLE = 'margin-right:4px;font-size:11px;font-weight:400;color:#5b5a56'
 const TONE_COLORS = { high: '#0ac8b9', mid: '#c8aa6e', low: '#e84057' }
@@ -199,6 +205,56 @@ function avgColumn(doc, column, players, getInfo) {
   header.appendChild(span)
 }
 
+// Keeps one "KDA 3.4 · Frontline" span right after the score of every seated
+// row whose player has a ready rating; the known parts only, none when neither
+// is known. typeOf(championId) is the loaded attack type.
+function metaColumn(doc, column, players, getInfo, typeOf) {
+  for (const row of Array.from(column.querySelectorAll(ROW))) {
+    const metas = Array.from(row.querySelectorAll('.' + META_CLASS))
+    const id = row.id === undefined || row.id === null ? '' : String(row.id)
+    const player = id
+      ? players.find(p => p.summonerId !== undefined && p.summonerId !== null && String(p.summonerId) === id)
+      : null
+    const info = row.querySelector(INFO)
+    const score = info && player && !row.querySelector(PLACEHOLDER) ? info.querySelector('.' + SCORE_CLASS) : null
+    const meta = score && score.parentNode === info ? playerMeta(getInfo(player.puuid), typeOf) : null
+    const parts = []
+    if (meta && meta.kda !== null) parts.push({ label: t('kdaLabel'), value: meta.kda })
+    if (meta && meta.styleText) parts.push({ label: '', value: meta.styleText })
+    if (!parts.length) {
+      removeAll(metas)
+      continue
+    }
+    const sig = parts.map(p => p.label + '' + p.value).join('')
+    if (metas.length === 1 && metas[0].parentNode === info && score.nextSibling === metas[0] && metas[0].getAttribute('data-sig') === sig) {
+      continue
+    }
+    removeAll(metas)
+    const span = doc.createElement('span')
+    span.className = META_CLASS
+    span.setAttribute('style', META_STYLE)
+    span.setAttribute('data-sig', sig)
+    parts.forEach((part, i) => {
+      if (i > 0) {
+        const sep = doc.createElement('span')
+        sep.setAttribute('style', META_SEP_STYLE)
+        sep.textContent = '·'
+        span.appendChild(sep)
+      }
+      if (part.label) {
+        const label = doc.createElement('span')
+        label.textContent = part.label + ' '
+        span.appendChild(label)
+      }
+      const value = doc.createElement('span')
+      value.style.color = META_VALUE_COLOR
+      value.textContent = part.value
+      span.appendChild(value)
+    })
+    info.insertBefore(span, score.nextSibling)
+  }
+}
+
 // Keeps exactly one "wrong team" tag right after the score (or the name when
 // there is no score) of every seated row whose id (summonerId) is in wrong,
 // [{ summonerId, team }]; no other row keeps one.
@@ -215,8 +271,9 @@ function wrongColumn(doc, column, wrong) {
       removeAll(tags)
       continue
     }
+    const meta = info.querySelector('.' + META_CLASS)
     const score = info.querySelector('.' + SCORE_CLASS)
-    const anchor = score && score.parentNode === info ? score : name
+    const anchor = meta && meta.parentNode === info ? meta : score && score.parentNode === info ? score : name
     const text = t('wrongTeam')
     const title = t('wrongTeamTitle', { team: t(entry.team === 'blue' ? 'team1' : 'team2') })
     if (
@@ -240,7 +297,8 @@ function wrongColumn(doc, column, wrong) {
 
 // getMarks() returns { team1, team2 } or null (no plan). Ticks every
 // MARK_POLL_MS because the client may re-render rows at any time.
-// getScores() returns { players: [{ puuid, summonerId }], info(puuid) } or null
+// getScores() returns { players: [{ puuid, summonerId }], info(puuid), type(championId) }
+// (type optional: the loaded attack type) or null
 // (no ratings for this lobby); it is optional. getWrong() returns
 // [{ summonerId, team }] of misplaced seated players or null; also optional.
 export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
@@ -248,6 +306,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
   const sweep = () => removeAll(doc.querySelectorAll('.' + MARK_CLASS))
   const sweepScores = () => removeAll(doc.querySelectorAll('.' + SCORE_CLASS))
   const sweepWrong = () => removeAll(doc.querySelectorAll('.' + WRONG_CLASS))
+  const sweepMeta = () => removeAll(doc.querySelectorAll('.' + META_CLASS))
   const sweepAvg = () => removeAll(doc.querySelectorAll('.' + AVG_CLASS))
   const tick = () => {
     try {
@@ -267,6 +326,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
       const wrong = lobby && getWrong ? getWrong() : null
       if (!scores) {
         sweepScores()
+        sweepMeta()
         sweepAvg()
       }
       if (!wrong || !wrong.length) sweepWrong()
@@ -278,6 +338,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
         if (scores) {
           scoreColumn(doc, column, scores.players || [], scores.info)
           avgColumn(doc, column, scores.players || [], scores.info)
+          metaColumn(doc, column, scores.players || [], scores.info, scores.type)
         }
         if (wrong && wrong.length) wrongColumn(doc, column, wrong)
       })
@@ -292,6 +353,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
     stop: () => {
       win.clearInterval(timer)
       sweepAvg()
+      sweepMeta()
     }
   }
 }

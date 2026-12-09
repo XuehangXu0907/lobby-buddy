@@ -517,7 +517,11 @@ function loadBadgeRatings() {
     tick()
     loadStyles(ids, tick)
   }
-  ratings.load(ids, onRating).catch(e => console.warn('[room-shuffle] badge rating load failed', e))
+  // Ratings that were already loaded raise no change: read their types too.
+  ratings
+    .load(ids, onRating)
+    .then(() => loadStyles(ids, tick))
+    .catch(e => console.warn('[room-shuffle] badge rating load failed', e))
   tick()
 }
 
@@ -528,7 +532,17 @@ function loadRatings() {
   const key = [...ids].sort().join(',')
   if (key === ratingsKey) return
   ratingsKey = key
-  ratings.load(ids, render).catch(e => console.warn('[room-shuffle] rating load failed', e))
+  const onRating = () => {
+    render()
+    loadStyles(ids, () => {
+      if (marksView) marksView.tick()
+    })
+  }
+  // Ratings that were already loaded raise no change: read their types too.
+  ratings
+    .load(ids, onRating)
+    .then(() => loadStyles(ids, () => marksView && marksView.tick()))
+    .catch(e => console.warn('[room-shuffle] rating load failed', e))
   // The loads above marked entries as loading; show it now.
   render()
 }
@@ -981,7 +995,13 @@ export function load() {
         win: window,
         getMarks: () => (roster ? slotMarksFor(result, teamPlan, roster, nameOf) : null),
         getScores: () =>
-          ratings && roster ? { players: roster.players, info: id => ratings.get(id) } : null,
+          ratings && roster
+            ? {
+                players: roster.players,
+                info: id => ratings.get(id),
+                type: id => (championStyles ? championStyles.get(id) : undefined)
+              }
+            : null,
         getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null)
       })
     } catch (e) {

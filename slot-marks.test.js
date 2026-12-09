@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { slotMarks, startSlotMarks, columnAverage, MARK_CLASS, SCORE_CLASS, WRONG_CLASS, AVG_CLASS } from './slot-marks.js'
+import { slotMarks, startSlotMarks, columnAverage, MARK_CLASS, SCORE_CLASS, WRONG_CLASS, AVG_CLASS, META_CLASS } from './slot-marks.js'
 import { setLanguage } from './i18n.js'
 
 const names = { a: 'Ann#NA1', b: 'Bob#NA1', c: 'Cy#NA1', d: 'Dee#NA1', e: 'Eve#NA1' }
@@ -573,4 +573,89 @@ test('columnAverage: rounds the mean of the seated, ready, rated players', () =>
   const col = c.lobby.querySelector('.custom-game-team-one')
   assert.equal(columnAverage(col, players, id => ({ a: ready(50), b: ready(51) })[id]), 51)
   assert.equal(columnAverage(col, players, () => undefined), null)
+})
+
+// --- KDA and play style after the score
+
+const KDA = { kills: 20, deaths: 10, assists: 14, games: 4 }
+const rich = (kda, champions) => ({ state: 'ready', rating: { rating: 52, mark: null, kda, champions } })
+const metaOf = info => info.querySelectorAll('.' + META_CLASS)
+const metaText = el => el.children.map(c => c.textContent).join('')
+
+function metaGlue(c, players, infos, types, wrong) {
+  return startSlotMarks({
+    doc: c.doc,
+    win: c.win,
+    getMarks: () => null,
+    getScores: () => ({ players, info: id => infos[id], type: id => types[id] }),
+    getWrong: () => (wrong ? wrong.list : null)
+  })
+}
+
+test('meta: KDA then style after the score, values and separator styled, parts omitted while unknown', () => {
+  setLanguage('en')
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111)
+  const types = {}
+  const s = metaGlue(c, [{ puuid: 'p1', summonerId: 111 }], { p1: rich(KDA, { 1: 3, 2: 1 }) }, types)
+  assert.equal(metaOf(a.info).length, 1)
+  assert.equal(metaText(metaOf(a.info)[0]), 'KDA 3.4')
+  assert.equal(scoresOf(a.info)[0].nextSibling, metaOf(a.info)[0])
+  const style = metaOf(a.info)[0].getAttribute('style')
+  for (const piece of ['margin-left:8px', 'font-size:11px', 'font-weight:600', 'color:#a09b8c', 'white-space:nowrap', 'flex:none']) {
+    assert.ok(style.includes(piece), piece)
+  }
+  types[1] = 'melee'
+  types[2] = 'ranged'
+  s.tick()
+  const meta = metaOf(a.info)[0]
+  assert.equal(metaOf(a.info).length, 1)
+  assert.equal(metaText(meta), 'KDA 3.4·Frontline')
+  assert.deepEqual(meta.children.map(x => x.style.color || ''), ['', '#cdbe91', '', '#cdbe91'])
+  assert.equal(meta.children[2].getAttribute('style'), 'margin:0 5px;color:#785a28')
+  const writes = a.info.writes
+  s.tick()
+  assert.equal(metaOf(a.info)[0], meta)
+  assert.equal(a.info.writes, writes)
+  setLanguage('zh-Hans')
+  s.tick()
+  assert.equal(metaText(metaOf(a.info)[0]), 'KDA 3.4·前排')
+  setLanguage('en')
+})
+
+test('meta: none without a known part, and removed when the rating or the seat goes', () => {
+  setLanguage('en')
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111)
+  const infos = { p1: { state: 'loading' } }
+  const s = metaGlue(c, [{ puuid: 'p1', summonerId: 111 }], infos, {})
+  assert.equal(metaOf(a.info).length, 0)
+  infos.p1 = rich({ kills: 0, deaths: 0, assists: 0, games: 0 }, { 1: 5 })
+  s.tick()
+  assert.equal(metaOf(a.info).length, 0)
+  infos.p1 = rich(KDA, {})
+  s.tick()
+  assert.equal(metaOf(a.info).length, 1)
+  c.fill(c.columns[0], 0, true)
+  s.tick()
+  assert.equal(c.doc.querySelectorAll('.' + META_CLASS).length, 0)
+  const d = seat(c, 0, 1, 111)
+  s.tick()
+  assert.equal(metaOf(d.info).length, 1)
+  c.lobby.classes = ['custom-root']
+  s.tick()
+  assert.equal(c.doc.querySelectorAll('.' + META_CLASS).length, 0)
+})
+
+test('meta: sits between the score and the wrong team tag, also when it arrives later', () => {
+  setLanguage('en')
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111)
+  const infos = { p1: { state: 'loading' } }
+  const s = metaGlue(c, [{ puuid: 'p1', summonerId: 111 }], infos, {}, { list: [{ summonerId: 111, team: 'red' }] })
+  assert.equal(scoresOf(a.info)[0].nextSibling, wrongOf(a.info)[0])
+  infos.p1 = rich(KDA, {})
+  s.tick()
+  const kids = a.info.children.map(x => x.classes[0])
+  assert.deepEqual(kids.slice(1, 4), [SCORE_CLASS, META_CLASS, WRONG_CLASS])
 })
