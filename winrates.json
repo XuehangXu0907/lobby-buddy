@@ -5,7 +5,7 @@
   "patch": "16.23",
   "date": "2026-12-07",
   "buildId": "hexdata-2026-12-07-3cc7e031c878",
-  "note": "(check) ARAM Mayhem win and pick rates from Hexdata's sampled games, not every game on the server.",
+  "note": "ARAM Mayhem win and pick rates from Hexdata's sampled games, not every game on the server.",
   "champions": {
     "1": {"win":49.9,"pick":2.2},
     "2": {"win":47.9,"pick":1.8},
