@@ -145,7 +145,7 @@ test('the shuffle button is disabled with the countdown, enabled after', () => {
   assert.deepEqual([buttons(12).shuffle.label, buttons(12).shuffle.disabled], ['随机分队 12s', true])
   assert.deepEqual([buttons(0).shuffle.label, buttons(0).shuffle.disabled], ['随机分队', false])
   assert.deepEqual([buttons(undefined).shuffle.label, buttons(undefined).shuffle.disabled], ['随机分队', false])
-  assert.deepEqual(Object.keys(buttons(12)), ['shuffle', 'confirm', 'remind'], 'still three buttons in one row')
+  assert.deepEqual(Object.keys(buttons(12)), ['shuffle', 'remind'], 'two buttons in one row')
 })
 
 // --- chat reading: who locks, and from when ---

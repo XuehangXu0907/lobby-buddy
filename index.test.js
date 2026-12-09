@@ -470,7 +470,11 @@ async function startGlue() {
     client,
     toasts,
     row: byId(ACTIONS_ID),
-    button: name => glue.row.children[['shuffle', 'confirm', 'remind'].indexOf(name)],
+    // Confirm is the preview box's own button, after its content and the x.
+    button: name =>
+      name === 'confirm'
+        ? byId(PREVIEW_ID).children[2]
+        : glue.row.children[['shuffle', 'remind'].indexOf(name)],
     labels: () => glue.row.children.map(b => b.textContent),
     // Like a real click: a disabled button does nothing.
     click(name) {
@@ -683,20 +687,18 @@ test('buildActionState: shuffle counts down while locked and is enabled otherwis
   try {
     setLanguage('en')
     assert.equal(buildActionState(actionState(players, null, { shuffleLock: 15 })).shuffle.label, 'Shuffle 15s')
-    assert.equal(buildActionState(actionState(players, null)).confirm.label, 'Confirm')
+    assert.equal(buildActionState(actionState(players, null)).remind.label, 'Remind')
   } finally {
     setLanguage('zh-Hans')
   }
 })
 
-test('buildActionState: confirm needs a candidate and no send in flight', () => {
+test('buildActionState: two buttons, Confirm is not one of them', () => {
   const players = [player('a', 'blue'), player('b', 'red')]
   const candidate = { blue: ['a'], red: ['b'] }
-  assert.equal(buildActionState(actionState(players, null)).confirm.disabled, true, 'no candidate')
-  const ready = buildActionState(actionState(players, null, { candidate }))
-  assert.deepEqual([ready.confirm.label, ready.confirm.disabled, ready.confirm.title], ['确认', false, ''])
-  assert.equal(buildActionState(actionState(players, null, { candidate, sending: true })).confirm.disabled, true)
-  assert.equal(ready.send, undefined, 'the old send button is gone')
+  const state = buildActionState(actionState(players, null, { candidate }))
+  assert.deepEqual(Object.keys(state), ['shuffle', 'remind'])
+  assert.equal(state.confirm, undefined)
 })
 
 test('buildActionState: Remind needs pending moves, no send and no cooldown', () => {
@@ -766,15 +768,15 @@ test('buildPreviewView lists both teams with averages, ratings and the history n
   const rated = infoFrom({ a: readyInfo(50), b: readyInfo(54), c: { state: 'loading' } })
   const split = { blue: ['a', 'b'], red: ['c'] }
   const want = {
-    en: ['Shuffle result', 'Team 1 · avg 52', 'Team 2', 'Avoided teammates from the last 2 custom games'],
-    'zh-Hans': ['随机结果', '一队 · 均分 52', '二队', '已避开最近 2 把自定义的队友'],
-    'zh-Hant': ['隨機結果', '一隊 · 均分 52', '二隊', '已避開最近 2 把自訂的隊友']
+    en: ['Team 1 · avg 52', 'Team 2', 'Avoided teammates from the last 2 custom games'],
+    'zh-Hans': ['一队 · 均分 52', '二队', '已避开最近 2 把自定义的队友'],
+    'zh-Hant': ['一隊 · 均分 52', '二隊', '已避開最近 2 把自訂的隊友']
   }
   try {
-    for (const [lang, [title, blue, red, note]] of Object.entries(want)) {
+    for (const [lang, [blue, red, note]] of Object.entries(want)) {
       setLanguage(lang)
       const view = buildPreviewView(split, rated, id => names[id], roster, 2)
-      assert.equal(view.title, title, lang)
+      assert.equal(view.title, undefined, lang)
       assert.deepEqual(view.teams.map(x => x.header), [blue, red], lang)
       assert.equal(view.note, note, lang)
       assert.deepEqual(view.teams[0].players.map(p => [p.name, p.text, p.tone]), [['Ann', '50', 'mid'], ['Bob', '54', 'mid']])
@@ -847,7 +849,7 @@ test('notifyIgnored warns once per message id and never for a cleared flag', () 
 
 // --- glue: the buttons next to the gear
 
-test('glue: the three buttons sit left of the gear at the INVITE spot', async () => {
+test('glue: the two buttons sit left of the gear at the INVITE spot', async () => {
   const g = await startGlue()
   assert.ok(g.row, 'the row exists')
   assert.equal(g.row.style.display, 'flex')
@@ -855,8 +857,8 @@ test('glue: the three buttons sit left of the gear at the INVITE spot', async ()
   assert.equal(g.byId(BUTTON_ID_FOR_TEST).style.left, '695px')
   assert.equal(g.row.style.left, '687px')
   assert.equal(g.row.style.top, '104px')
-  assert.deepEqual(g.labels(), ['随机分队', '确认', '提醒换边'])
-  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true, true])
+  assert.deepEqual(g.labels(), ['随机分队', '提醒换边'])
+  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true])
   assert.ok(g.row.children.every(b => b.tag === 'button'))
 })
 
@@ -868,10 +870,10 @@ const flush = async g => {
   await settle()
 }
 
-test('glue: the bar is Shuffle, Confirm, Remind and Confirm starts disabled', async () => {
+test('glue: the bar is Shuffle and Remind; Confirm is not in it', async () => {
   const g = await startGlue()
-  assert.deepEqual(g.labels(), ['随机分队', '确认', '提醒换边'])
-  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true, true])
+  assert.deepEqual(g.labels(), ['随机分队', '提醒换边'])
+  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true])
   assert.equal(boxOpen(g), false)
 })
 
@@ -883,10 +885,12 @@ test('glue: shuffle opens the preview under the row without touching the result'
   assert.equal(boxOf(g).style.left, '687px')
   assert.equal(boxOf(g).style.top, '142px')
   const html = boxHtml(g)
-  assert.ok(html.includes('随机结果'))
+  assert.ok(!html.includes('随机结果'), 'no title line')
+  assert.ok(html.startsWith('<div class="rs-pv-team"'))
   assert.ok(html.includes('一队') && html.includes('二队'))
   assert.ok(html.includes('Me#NA1') && html.includes('Bob'))
   assert.equal(g.button('confirm').disabled, false)
+  assert.equal(g.button('confirm').textContent, '确认')
   assert.equal(g.button('remind').disabled, true, 'no result was set, so nothing to remind about')
   assert.equal(g.chatPosts.length, 0)
 })
@@ -907,14 +911,12 @@ test('glue: the x and Escape drop the candidate and leave the result alone', asy
   const close = boxOf(g).children.find(c => c.id === PREVIEW_CLOSE_ID)
   close.listeners.click.forEach(fn => fn({}))
   assert.equal(boxOpen(g), false)
-  assert.equal(g.button('confirm').disabled, true)
   await flush(g)
   assert.equal(boxOpen(g), true)
   g.doc.listeners.keydown.forEach(fn => fn({ key: 'a' }))
   assert.equal(boxOpen(g), true, 'other keys do nothing')
   g.doc.listeners.keydown.forEach(fn => fn({ key: 'Escape' }))
   assert.equal(boxOpen(g), false)
-  assert.equal(g.button('confirm').disabled, true)
   assert.equal(g.button('remind').disabled, true)
   assert.equal(g.chatPosts.length, 0)
 })
@@ -927,7 +929,6 @@ test('glue: the box closes when the roster changes', async () => {
   more.gameConfig.customTeam100.push(glueMember('pC'))
   g.observers['/lol-lobby/v2/lobby']({ uri: '/lol-lobby/v2/lobby', eventType: 'Update', data: more })
   assert.equal(boxOpen(g), false)
-  assert.equal(g.button('confirm').disabled, true)
   g.observers['/lol-lobby/v2/lobby']({ uri: '/lol-lobby/v2/lobby', eventType: 'Update', data: GLUE_LOBBY })
   await settle()
 })
@@ -943,7 +944,6 @@ test('glue: the box closes when the row hides', async () => {
   g.client.invite = true
   g.tick()
   assert.equal(boxOpen(g), false, 'it does not come back by itself')
-  assert.equal(g.button('confirm').disabled, true)
 })
 
 test('glue: a failed confirm keeps the box and toasts, a good one posts signed lines and closes it', async () => {
@@ -971,7 +971,6 @@ test('glue: a failed confirm keeps the box and toasts, a good one posts signed l
   assert.deepEqual(checks.map(c => c.team).sort(), [1, 2])
   assert.equal(g.button('shuffle').textContent, '随机分队 20s')
   assert.equal(g.button('shuffle').disabled, true)
-  assert.equal(g.button('confirm').disabled, true)
   const toasts = g.toasts.length
   assert.equal(g.click('shuffle'), false, 'a locked button does nothing')
   assert.equal(g.toasts.length, toasts)
@@ -1043,18 +1042,18 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
   const choose = value => (pop.listeners.change || []).forEach(fn => fn({ target: { dataset: { key: 'language' }, value } }))
   try {
     // The fake client's locale is zh_CN.
-    assert.deepEqual(labels(), ['随机分队', '确认', '提醒换边'])
+    assert.deepEqual(labels(), ['随机分队', '提醒换边'])
     choose('en')
-    assert.deepEqual(labels(), ['Shuffle', 'Confirm', 'Remind'])
+    assert.deepEqual(labels(), ['Shuffle', 'Remind'])
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.ok(pop.innerHTML.includes('Balance by rating'))
     assert.ok(pop.innerHTML.includes('<option value="en" selected>'))
     assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Room shuffle settings')
     choose('zh-Hant')
-    assert.deepEqual(labels(), ['隨機分隊', '確認', '提醒換邊'])
+    assert.deepEqual(labels(), ['隨機分隊', '提醒換邊'])
     assert.ok(pop.innerHTML.includes('<span>語言</span>'))
     choose('auto')
-    assert.deepEqual(labels(), ['随机分队', '确认', '提醒换边'])
+    assert.deepEqual(labels(), ['随机分队', '提醒换边'])
     assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
     assert.ok(pop.innerHTML.includes('<span>语言</span>'))
     assert.equal(g.win.DataStore.get('room-shuffle/settings').language, 'auto')

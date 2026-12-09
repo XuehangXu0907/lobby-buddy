@@ -521,8 +521,8 @@ function fetchWithTimeout(timeoutMs) {
   }
 }
 
-// What the three buttons show: { shuffle, confirm, remind }, each
-// { label, disabled, title }. Confirm needs a candidate in the preview box.
+// What the two buttons show: { shuffle, remind }, each { label, disabled, title }.
+// Confirm lives in the preview box (see buildPreviewView).
 export function buildActionState(state) {
   const { roster: r, result: res, nameOf: nameFn, sending: isSending } = state
   const moves = pendingMoves(reminderSplit(res, state.teamPlan, r), r, nameFn)
@@ -532,11 +532,6 @@ export function buildActionState(state) {
       label: shuffleSeconds > 0 ? t('shuffleLocked', { n: shuffleSeconds }) : t('shuffle'),
       // Not while a send is in flight: a new candidate would race the confirm.
       disabled: shuffleSeconds > 0 || Boolean(isSending),
-      title: ''
-    },
-    confirm: {
-      label: t('confirm'),
-      disabled: !state.candidate || Boolean(isSending),
       title: ''
     },
     remind: {
@@ -594,7 +589,6 @@ export function buildPreviewView(split, ratingInfo, nameOf, roster, historyCount
     }
   }
   return {
-    title: t('previewTitle'),
     teams: [team('team1', split.blue), team('team2', split.red)],
     note: historyCount > 0 ? t('previewNote', { n: historyCount }) : ''
   }
@@ -654,7 +648,10 @@ function render() {
     if (preview) {
       if (candidate) {
         const info = id => (ratings ? ratings.get(id) : undefined)
-        preview.show(buildPreviewView(candidate, info, nameOf, roster, candidateHistory))
+        preview.show({
+          ...buildPreviewView(candidate, info, nameOf, roster, candidateHistory),
+          confirmDisabled: Boolean(sending)
+        })
       } else {
         preview.close()
       }
@@ -832,7 +829,6 @@ async function postToLobbyChat(lines) {
 
 function onAction(name) {
   if (name === 'shuffle') doShuffle()
-  else if (name === 'confirm') doConfirm()
   else if (name === 'remind') doRemind()
 }
 
@@ -977,6 +973,7 @@ export function load() {
       preview = startShufflePreview({
         doc: document,
         reattach,
+        onConfirm: doConfirm,
         // The user dropped the candidate (x, Escape) or the row went away.
         onClose: () => {
           candidate = null

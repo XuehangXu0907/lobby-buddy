@@ -2,7 +2,7 @@
 
 A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies, made for ARAM Mayhem nights with friends.
 
-- **Shuffle with a preview.** Splits the lobby into two teams balanced by a Mayhem rating, shows both teams under the buttons, and posts them to the lobby chat only when you press **Confirm**.
+- **Shuffle with a preview.** Splits the lobby into two teams balanced by a Mayhem rating, shows both teams in a box under the buttons, and posts them to the lobby chat only when you press **Confirm** in that box.
 - **Fewer repeat teammates.** Shuffles avoid pairs who were on the same team in your last two custom games.
 - **Signed team posts.** Every posted team line ends with a short code bound to the sender, the lobby and the names, so hand-typed or copied lines are ignored. After a valid post nobody can shuffle again for 20 seconds.
 - **On the client's own lists.** Empty seats show who should sit there, players on the wrong team are tagged, and seated players show their rating. **Remind** posts who still needs to move.

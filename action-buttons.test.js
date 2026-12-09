@@ -74,15 +74,14 @@ function fixture({ computedFont = 'Spiegel, sans-serif', withInviteButton = true
 
 const buttonsState = {
   shuffle: { label: 'Shuffle', disabled: false, title: '' },
-  confirm: { label: 'Confirm', disabled: true, title: 'Shuffle first' },
   remind: { label: 'Remind', disabled: false, title: '' }
 }
 const gearAt = (anchor, left = 695, top = 104) => ({ left, top, size: 32, anchor })
 
-test('the row is three buttons in order, hidden until the gear is placed at the INVITE spot', () => {
+test('the row is two buttons in order, hidden until the gear is placed at the INVITE spot', () => {
   const f = fixture()
   assert.equal(f.row.tag, 'div')
-  assert.equal(f.row.children.length, 3)
+  assert.equal(f.row.children.length, 2)
   assert.ok(f.row.children.every(b => b.tag === 'button'))
   assert.ok(f.head.children.some(c => c.id === ACTIONS_STYLE_ID), 'the style is in the head')
   f.api.setState(buttonsState)
@@ -122,13 +121,13 @@ test('the row is hidden at every other anchor, without a lobby state and without
   assert.equal(f.row.style.display, 'none', 'no spot')
 })
 
-test('labels, disabled flags and the confirm title follow the state, only writing changes', () => {
+test('labels, disabled flags and titles follow the state, only writing changes', () => {
   const f = fixture()
   f.api.place(gearAt('invite'))
   f.api.setState(buttonsState)
-  assert.deepEqual(f.row.children.map(b => b.textContent), ['Shuffle', 'Confirm', 'Remind'])
-  assert.deepEqual(f.row.children.map(b => b.disabled), [false, true, false])
-  assert.deepEqual(f.row.children.map(b => b.title), ['', 'Shuffle first', ''])
+  assert.deepEqual(f.row.children.map(b => b.textContent), ['Shuffle', 'Remind'])
+  assert.deepEqual(f.row.children.map(b => b.disabled), [false, false])
+  assert.deepEqual(f.row.children.map(b => b.title), ['', ''])
   const writes = f.row.writes
   f.api.setState({ ...buttonsState })
   f.api.place(gearAt('invite'))
@@ -144,7 +143,8 @@ test('a click runs the action, a disabled button does nothing', () => {
   f.api.setState(buttonsState)
   f.click(0)
   f.click(1)
-  f.click(2)
+  f.api.setState({ ...buttonsState, remind: { label: 'Remind', disabled: true, title: '' } })
+  f.click(1)
   assert.deepEqual(f.actions, ['shuffle', 'remind'])
 })
 

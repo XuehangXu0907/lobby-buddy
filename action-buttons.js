@@ -1,4 +1,4 @@
-// The three actions (Shuffle, Confirm, Remind) as a row of buttons right
+// The two actions (Shuffle, Remind) as a row of buttons right
 // next to the settings gear. The row shows only while the gear sits at the
 // custom lobby's INVITE spot. DOM glue only: the texts and states come from
 // index.js; nothing here touches the DOM at import time and nothing throws
@@ -6,7 +6,7 @@
 
 export const ACTIONS_ID = 'room-shuffle-actions'
 export const ACTIONS_STYLE_ID = 'room-shuffle-actions-style'
-export const ACTION_NAMES = ['shuffle', 'confirm', 'remind']
+export const ACTION_NAMES = ['shuffle', 'remind']
 // Right edge of the row to the gear, and the row height (the gear and INVITE height).
 export const GEAR_GAP = 8
 export const ROW_HEIGHT = 32

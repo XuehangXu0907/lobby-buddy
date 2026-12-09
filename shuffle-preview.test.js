@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { startShufflePreview, buildPreviewHtml, PREVIEW_ID, PREVIEW_STYLE_ID, PREVIEW_CLOSE_ID, PREVIEW_GAP } from './shuffle-preview.js'
+import { startShufflePreview, buildPreviewHtml, PREVIEW_CONFIRM_ID, PREVIEW_ID, PREVIEW_STYLE_ID, PREVIEW_CLOSE_ID, PREVIEW_GAP } from './shuffle-preview.js'
 import { reattach } from './index.js'
 
 function node(tag) {
@@ -70,13 +70,13 @@ function fixture() {
     }
   }
   const closes = []
-  const api = startShufflePreview({ doc, reattach, onClose: () => closes.push(1) })
+  const confirms = []
+  const api = startShufflePreview({ doc, reattach, onClose: () => closes.push(1), onConfirm: () => confirms.push(1) })
   const root = body.children.find(c => c.id === PREVIEW_ID)
-  return { api, doc, head, body, root, content: root.children[0], x: root.children[1], closes }
+  return { api, doc, head, body, root, content: root.children[0], x: root.children[1], confirm: root.children[2], confirms, closes }
 }
 
 const VIEW = {
-  title: 'Shuffle result',
   teams: [
     { header: 'Team 1 · avg 52', players: [{ name: 'Ann', text: '60', tone: 'high' }, { name: 'B<b>', text: '…', tone: null }] },
     { header: 'Team 2', players: [{ name: 'Cy', text: '40', tone: 'low' }] }
@@ -87,7 +87,8 @@ const gear = (anchor, left = 695, top = 104) => ({ left, top, size: 32, anchor }
 
 test('buildPreviewHtml colours the teams and ratings and escapes names', () => {
   const html = buildPreviewHtml(VIEW)
-  assert.ok(html.includes('Shuffle result'))
+  assert.ok(!html.includes('rs-pv-title'), 'no title line')
+  assert.ok(html.startsWith('<div class="rs-pv-team"'))
   assert.ok(html.includes('color:#4fa3ff">Team 1 · avg 52'))
   assert.ok(html.includes('color:#e84057">Team 2'))
   assert.ok(html.includes('color:#0ac8b9">60') && html.includes('color:#e84057">40') && html.includes('color:#a09b8c">…'))
@@ -122,7 +123,7 @@ test('show replaces the content and writes only what changed', () => {
   f.api.show({ ...VIEW })
   f.api.place(gear('invite'))
   assert.equal(f.root.writes + f.content.writes, writes)
-  f.api.show({ ...VIEW, title: 'Other' })
+  f.api.show({ ...VIEW, note: 'Other' })
   assert.ok(f.content.innerHTML.includes('Other'))
 })
 
@@ -208,4 +209,21 @@ test('a failing client never throws out of show, place or a close handler', () =
   } finally {
     warn.mock.restore()
   }
+})
+
+test('the Confirm button sits in the box, enabled until a send is in flight, and tells the owner', () => {
+  const f = fixture()
+  assert.equal(f.confirm.id, PREVIEW_CONFIRM_ID)
+  f.api.place(gear('invite'))
+  f.api.show(VIEW)
+  assert.equal(f.confirm.textContent, 'Confirm')
+  assert.equal(f.confirm.disabled, false)
+  f.confirm.listeners.click.forEach(fn => fn({}))
+  assert.deepEqual(f.confirms, [1])
+  f.api.show({ ...VIEW, confirmDisabled: true })
+  assert.equal(f.confirm.disabled, true)
+  f.confirm.listeners.click.forEach(fn => fn({}))
+  assert.equal(f.confirms.length, 1, 'a disabled button does nothing')
+  f.api.show({ ...VIEW, confirmDisabled: false })
+  assert.equal(f.confirm.disabled, false)
 })

@@ -39,11 +39,11 @@ test('English button text', () => {
   const roster = { lobbyKey: 'k', players: [{ puuid: 'a', team: 'blue', level: 1, fallbackName: '' }], spectators: [] }
   const state = buildActionState({ roster, result: null, candidate: { blue: ['a'], red: [] }, sending: false, nameOf: id => id })
   assert.deepEqual(
-    [state.shuffle.label, state.confirm.label, state.remind.label],
-    ['Shuffle', 'Confirm', 'Remind']
+    [state.shuffle.label, state.remind.label],
+    ['Shuffle', 'Remind']
   )
   const chinese = /[一-鿿]/
-  assert.ok(![state.shuffle, state.confirm, state.remind].some(b => chinese.test(b.label + b.title)))
+  assert.ok(![state.shuffle, state.remind].some(b => chinese.test(b.label + b.title)))
 })
 
 test('English settings labels', () => {
@@ -77,7 +77,7 @@ test('English toast and note strings exist', () => {
   setLanguage('en')
   assert.equal(t('toastSendFailed', { reason: 500 }), 'Send failed: 500')
   assert.equal(t('previewNote', { n: 2 }), 'Avoided teammates from the last 2 custom games')
-  assert.equal(t('previewTitle'), 'Shuffle result')
+  assert.equal(t('previewTitle'), 'previewTitle', 'the box has no title line')
   assert.equal(t('previewAvg', { n: 52 }), 'avg 52')
   assert.equal(t('unknownPlayer'), 'Unknown player')
 })
