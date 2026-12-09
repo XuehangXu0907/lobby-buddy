@@ -1,4 +1,4 @@
-// The two actions (Shuffle, Remind) as a row of buttons right
+// The three actions (Shuffle, Remind, Find) as a row of buttons right
 // next to the settings gear. The row shows only while the gear sits at the
 // custom lobby's INVITE spot. DOM glue only: the texts and states come from
 // index.js; nothing here touches the DOM at import time and nothing throws
@@ -6,7 +6,7 @@
 
 export const ACTIONS_ID = 'room-shuffle-actions'
 export const ACTIONS_STYLE_ID = 'room-shuffle-actions-style'
-export const ACTION_NAMES = ['shuffle', 'remind']
+export const ACTION_NAMES = ['shuffle', 'remind', 'find']
 // Right edge of the row to the gear, and the row height (the gear and INVITE height).
 export const GEAR_GAP = 8
 export const ROW_HEIGHT = 32
@@ -25,7 +25,7 @@ const ACTIONS_CSS = `
 #${ACTIONS_ID} button:disabled{color:#5c5b57;border-color:#3c3c41;cursor:default}
 `
 
-// index.js pushes the buttons' state with setState: { shuffle, send, remind },
+// index.js pushes the buttons' state with setState: { shuffle, remind, find },
 // each { label, disabled, title }, or null (hidden). The settings button pushes
 // the gear's spot with place().
 export function startActionButtons({ doc, win, onAction, reattach }) {

@@ -475,7 +475,7 @@ async function startGlue() {
     button: name =>
       name === 'confirm'
         ? byId(PREVIEW_ID).children[2].children[1]
-        : glue.row.children[['shuffle', 'remind'].indexOf(name)],
+        : glue.row.children[['shuffle', 'remind', 'find'].indexOf(name)],
     labels: () => glue.row.children.map(b => b.textContent),
     // Like a real click: a disabled button does nothing.
     click(name) {
@@ -698,7 +698,7 @@ test('buildActionState: two buttons, Confirm is not one of them', () => {
   const players = [player('a', 'blue'), player('b', 'red')]
   const candidate = { blue: ['a'], red: ['b'] }
   const state = buildActionState(actionState(players, null, { candidate }))
-  assert.deepEqual(Object.keys(state), ['shuffle', 'remind'])
+  assert.deepEqual(Object.keys(state), ['shuffle', 'remind', 'find'])
   assert.equal(state.confirm, undefined)
 })
 
@@ -860,8 +860,8 @@ test('glue: the two buttons sit left of the gear at the INVITE spot', async () =
   assert.equal(g.byId(BUTTON_ID_FOR_TEST).style.left, '695px')
   assert.equal(g.row.style.left, '687px')
   assert.equal(g.row.style.top, '104px')
-  assert.deepEqual(g.labels(), ['随机分队', '提醒换边'])
-  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true])
+  assert.deepEqual(g.labels(), ['随机分队', '提醒换边', '查玩家'])
+  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true, false])
   assert.ok(g.row.children.every(b => b.tag === 'button'))
 })
 
@@ -875,8 +875,8 @@ const flush = async g => {
 
 test('glue: the bar is Shuffle and Remind; Confirm is not in it', async () => {
   const g = await startGlue()
-  assert.deepEqual(g.labels(), ['随机分队', '提醒换边'])
-  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true])
+  assert.deepEqual(g.labels(), ['随机分队', '提醒换边', '查玩家'])
+  assert.deepEqual(g.row.children.map(b => b.disabled), [false, true, false])
   assert.equal(boxOpen(g), false)
 })
 
@@ -1046,18 +1046,18 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
   const choose = value => (pop.listeners.change || []).forEach(fn => fn({ target: { dataset: { key: 'language' }, value } }))
   try {
     // The fake client's locale is zh_CN.
-    assert.deepEqual(labels(), ['随机分队', '提醒换边'])
+    assert.deepEqual(labels(), ['随机分队', '提醒换边', '查玩家'])
     choose('en')
-    assert.deepEqual(labels(), ['Shuffle', 'Remind'])
+    assert.deepEqual(labels(), ['Shuffle', 'Remind', 'Find'])
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.ok(pop.innerHTML.includes('Balance by rating'))
     assert.ok(pop.innerHTML.includes('<option value="en" selected>'))
     assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Room shuffle settings')
     choose('zh-Hant')
-    assert.deepEqual(labels(), ['隨機分隊', '提醒換邊'])
+    assert.deepEqual(labels(), ['隨機分隊', '提醒換邊', '查玩家'])
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     choose('auto')
-    assert.deepEqual(labels(), ['随机分队', '提醒换边'])
+    assert.deepEqual(labels(), ['随机分队', '提醒换边', '查玩家'])
     assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.equal(g.win.DataStore.get('room-shuffle/settings').language, 'auto')

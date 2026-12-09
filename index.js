@@ -12,6 +12,7 @@ import { startTools } from './tools.js'
 import { startSettingsButton, BUTTON_ID, POPOVER_ID } from './settings-ui.js'
 import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
+import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearchView, SEARCH_ID, SEARCH_INLINE_ID } from './player-search.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
 import { createChampionStyles } from './champion-style.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
@@ -316,6 +317,15 @@ let candidate = null
 // How many past custom games the candidate was checked against.
 let candidateHistory = 0
 let preview = null
+// The player search: { text, key, phase: 'idle' | 'needTag' | 'searching' | 'notFound' | 'failed' | 'found', player }.
+const IDLE_SEARCH = { text: '', key: '', phase: 'idle', player: null }
+let search = IDLE_SEARCH
+let searchPopup = null
+let searchSeq = 0
+let searchLobbyKey = null
+let lobbyMembers = new Set()
+const invitedPuuids = new Set()
+let inviting = false
 let shuffling = false
 // Custom games read from the client, and the splits this plugin sent (newest last).
 let historyGames = []
@@ -450,7 +460,114 @@ async function resolveName(member) {
   }
 }
 
+// Everyone in the lobby, of either kind (members and the custom team lists), as a Set of puuids.
+export function lobbyPuuids(lobby) {
+  const config = (lobby && lobby.gameConfig) || {}
+  const lists = [lobby && lobby.members, config.customTeam100, config.customTeam200, config.customSpectators]
+  const out = new Set()
+  for (const list of lists) for (const m of list || []) if (m && m.puuid && !m.isBot) out.add(m.puuid)
+  return out
+}
+
+function clearSearch() {
+  searchSeq += 1
+  search = IDLE_SEARCH
+  invitedPuuids.clear()
+  inviting = false
+  if (searchPopup) searchPopup.reset()
+}
+
+function renderSearch() {
+  if (!searchPopup || !searchPopup.open) return
+  const player = search.player
+  searchPopup.show(
+    buildSearchView(search, {
+      info: player && ratings ? ratings.get(player.puuid) : undefined,
+      typeOf: id => (championStyles ? championStyles.get(id) : undefined),
+      inLobby: Boolean(player) && lobbyMembers.has(player.puuid),
+      invited: Boolean(player) && invitedPuuids.has(player.puuid),
+      inviting
+    })
+  )
+}
+
+function openSearch() {
+  // One popup at a time: the shuffle preview gives way.
+  candidate = null
+  if (searchPopup) searchPopup.show({ html: '', invite: { label: '', disabled: true } })
+  render()
+  renderSearch()
+}
+
+async function onSearch(text) {
+  const riotId = parseRiotId(text)
+  const key = riotId ? (riotId.gameName + '#' + riotId.tagLine).toLowerCase() : ''
+  if (key && key === search.key && (search.phase === 'found' || search.phase === 'searching')) return
+  const seq = ++searchSeq
+  if (!riotId) {
+    search = { text, key: '', phase: String(text).trim() ? 'needTag' : 'idle', player: null }
+    renderSearch()
+    return
+  }
+  search = { text, key, phase: 'searching', player: null }
+  renderSearch()
+  let player = null
+  try {
+    player = await lookupPlayer(fetchWithTimeout(15000), riotId)
+  } catch (e) {
+    console.warn('[room-shuffle] player search failed', e)
+    if (seq === searchSeq) {
+      search = { text, key, phase: 'failed', player: null }
+      renderSearch()
+    }
+    return
+  }
+  if (seq !== searchSeq) return
+  if (!player) {
+    search = { text, key, phase: 'notFound', player: null }
+    renderSearch()
+    return
+  }
+  search = { text, key, phase: 'found', player }
+  renderSearch()
+  if (!ratings) return
+  const ids = [player.puuid]
+  ratings
+    .load(ids, renderSearch)
+    .then(() => {
+      renderSearch()
+      loadStyles(ids, renderSearch)
+    })
+    .catch(e => console.warn('[room-shuffle] search rating load failed', e))
+}
+
+async function doInvite() {
+  const player = search.player
+  if (!player || inviting || invitedPuuids.has(player.puuid) || lobbyMembers.has(player.puuid)) return
+  const seq = searchSeq
+  inviting = true
+  renderSearch()
+  try {
+    if (player.summonerId === undefined || player.summonerId === null) throw new Error('no summoner id')
+    await invitePlayer(fetchWithTimeout(15000), player.summonerId)
+    if (seq === searchSeq) invitedPuuids.add(player.puuid)
+    toastSuccess(t('toastInvited', { name: player.gameName }))
+  } catch (e) {
+    console.warn('[room-shuffle] invite failed', e)
+    toastError(t('toastInviteFailed'))
+  } finally {
+    inviting = false
+    renderSearch()
+  }
+}
+
 function onLobby(lobby) {
+  const partyKey = lobby && lobby.partyId ? lobby.partyId : null
+  lobbyMembers = lobbyPuuids(lobby)
+  if (partyKey !== searchLobbyKey) {
+    searchLobbyKey = partyKey
+    clearSearch()
+  }
   roster = readRoster(lobby)
   badgeMembers = readBadgeMembers(lobby)
   loadBadgeRatings()
@@ -556,7 +673,7 @@ function fetchWithTimeout(timeoutMs) {
   }
 }
 
-// What the two buttons show: { shuffle, remind }, each { label, disabled, title }.
+// What the buttons show: { shuffle, remind, find }, each { label, disabled, title }.
 // Confirm lives in the preview box (see buildPreviewView).
 export function buildActionState(state) {
   const { roster: r, result: res, nameOf: nameFn, sending: isSending } = state
@@ -573,7 +690,8 @@ export function buildActionState(state) {
       label: t('remind'),
       disabled: !(moves.length && !isSending && !state.reminding),
       title: ''
-    }
+    },
+    find: { label: t('find'), disabled: false, title: '' }
   }
 }
 
@@ -703,6 +821,9 @@ function render() {
         preview.close()
       }
     }
+    // One popup at a time: a shown candidate closes the search.
+    if (candidate && searchPopup && searchPopup.open) searchPopup.close()
+    renderSearch()
   } catch (e) {
     console.warn('[room-shuffle] render failed', e)
   }
@@ -877,6 +998,7 @@ async function postToLobbyChat(lines) {
 function onAction(name) {
   if (name === 'shuffle') doShuffle()
   else if (name === 'remind') doRemind()
+  else if (name === 'find' && searchPopup) searchPopup.toggle()
 }
 
 async function fetchInitialPhase() {
@@ -1053,6 +1175,18 @@ export function load() {
       console.warn('[room-shuffle] preview failed', e)
     }
     try {
+      searchPopup = startPlayerSearch({
+        doc: document,
+        reattach,
+        onSearch: text => onSearch(text).catch(e => console.warn('[room-shuffle] player search failed', e)),
+        onInvite: doInvite,
+        onOpen: openSearch,
+        onClose: () => {}
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] player search start failed', e)
+    }
+    try {
       startSettingsButton({
         settings,
         doc: document,
@@ -1063,6 +1197,7 @@ export function load() {
         onPlace: spot => {
           if (actions) actions.place(spot)
           if (preview) preview.place(spot)
+          if (searchPopup) searchPopup.place(spot)
         }
       })
     } catch (e) {
@@ -1079,7 +1214,7 @@ export function load() {
       startDragGuard({
         doc: document,
         win: window,
-        selector: `#${ACTIONS_ID}, #${PREVIEW_ID}, #${BUTTON_ID}, #${POPOVER_ID}`
+        selector: `#${ACTIONS_ID}, #${PREVIEW_ID}, #${SEARCH_ID}, #${SEARCH_INLINE_ID}, #${BUTTON_ID}, #${POPOVER_ID}`
       })
     } catch (e) {
       console.warn('[room-shuffle] drag guard failed', e)

@@ -6,6 +6,7 @@ A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies,
 - **Fewer repeat teammates.** Shuffles avoid pairs who were on the same team in your last two custom games.
 - **Signed team posts.** Every posted team line ends with a short code bound to the sender, the lobby and the names, so hand-typed or copied lines are ignored. After a valid post nobody can shuffle again for 20 seconds.
 - **On the client's own lists.** Empty seats show who should sit there, players on the wrong team are tagged, and seated players show their rating, KDA and whether they mostly play frontline or ranged; each team header shows its average. **Remind** posts who still needs to move.
+- **Find a player before inviting.** Paste a full Riot ID (Name#TAG) to see that player's rating, KDA and play style, then invite them; it works where the client's own invite search misses players. In custom lobbies it is the **Find** button, in normal Mayhem lobbies a search box sits left of the gear.
 - **Ratings in normal Mayhem lobbies** on each member's banner, with the breakdown on hover. **Show ratings** in the settings hides all of these (the shuffle preview keeps them).
 - Optional tools (off by default): auto switch to your team from the chat plan, auto accept, decline after accept, ARAM free bench swap.
 - Text follows the client language (English, Simplified Chinese, Traditional Chinese); the language can also be chosen in the settings.

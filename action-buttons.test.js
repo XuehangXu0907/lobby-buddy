@@ -74,14 +74,15 @@ function fixture({ computedFont = 'Spiegel, sans-serif', withInviteButton = true
 
 const buttonsState = {
   shuffle: { label: 'Shuffle', disabled: false, title: '' },
-  remind: { label: 'Remind', disabled: false, title: '' }
+  remind: { label: 'Remind', disabled: false, title: '' },
+  find: { label: 'Find', disabled: false, title: '' }
 }
 const gearAt = (anchor, left = 695, top = 104) => ({ left, top, size: 32, anchor })
 
 test('the row is two buttons in order, hidden until the gear is placed at the INVITE spot', () => {
   const f = fixture()
   assert.equal(f.row.tag, 'div')
-  assert.equal(f.row.children.length, 2)
+  assert.equal(f.row.children.length, 3)
   assert.ok(f.row.children.every(b => b.tag === 'button'))
   assert.ok(f.head.children.some(c => c.id === ACTIONS_STYLE_ID), 'the style is in the head')
   f.api.setState(buttonsState)
@@ -125,9 +126,9 @@ test('labels, disabled flags and titles follow the state, only writing changes',
   const f = fixture()
   f.api.place(gearAt('invite'))
   f.api.setState(buttonsState)
-  assert.deepEqual(f.row.children.map(b => b.textContent), ['Shuffle', 'Remind'])
-  assert.deepEqual(f.row.children.map(b => b.disabled), [false, false])
-  assert.deepEqual(f.row.children.map(b => b.title), ['', ''])
+  assert.deepEqual(f.row.children.map(b => b.textContent), ['Shuffle', 'Remind', 'Find'])
+  assert.deepEqual(f.row.children.map(b => b.disabled), [false, false, false])
+  assert.deepEqual(f.row.children.map(b => b.title), ['', '', ''])
   const writes = f.row.writes
   f.api.setState({ ...buttonsState })
   f.api.place(gearAt('invite'))
