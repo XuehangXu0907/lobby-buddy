@@ -12,16 +12,20 @@ export const MARK_POLL_MS = 500
 export const SCORE_CLASS = 'rs-row-score'
 export const WRONG_CLASS = 'rs-wrong-team'
 
-const SCORE_STYLE = 'margin-left:8px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;pointer-events:auto'
+const SCORE_STYLE = 'margin-left:12px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;pointer-events:auto'
 const WRONG_STYLE =
-  'margin-left:6px;padding:0 4px;font-size:11px;font-weight:700;line-height:16px;color:#e84057;' +
+  'margin-left:10px;padding:0 4px;font-size:11px;font-weight:700;line-height:16px;color:#e84057;' +
   'border:1px solid rgba(232,64,87,.55);border-radius:2px;white-space:nowrap;flex:none;pointer-events:auto'
 const TONE_COLORS = { high: '#0ac8b9', mid: '#c8aa6e', low: '#e84057' }
 const DIM_COLOR = '#a09b8c'
 
 const MARK_CSS =
   '.rs-slot-mark{margin-left:12px;color:#c8aa6e;font-size:13px;opacity:.9;white-space:nowrap;' +
-  'overflow:hidden;text-overflow:ellipsis;pointer-events:none}'
+  'overflow:hidden;text-overflow:ellipsis;pointer-events:none}' +
+  // The score and tag take room the client did not plan for: keep the name on
+  // one line and let the row's left half spill into the empty middle of the row.
+  '.custom-lobby-show li.custom-game-team-member .custom-member-info-left{overflow:visible}' +
+  '.custom-lobby-show li.custom-game-team-member .custom-member-name{white-space:nowrap;flex:none}'
 
 const LOBBY = '.custom-root.custom-lobby-show'
 const COLUMNS = ['.custom-game-team-one', '.custom-game-team-two']

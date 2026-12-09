@@ -402,6 +402,17 @@ function wrongGlue(c, state, players = [], infos = {}) {
   })
 }
 
+test('style: names stay on one line, and the score and tag keep their distance', () => {
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111)
+  wrongGlue(c, { wrong: [{ summonerId: 111, team: 'red' }] }, [{ puuid: 'p1', summonerId: 111 }], { p1: ready(50) })
+  const css = c.doc.head.children.map(n => n.textContent).join('')
+  assert.ok(css.includes('.custom-member-name{white-space:nowrap;flex:none}'))
+  assert.ok(css.includes('.custom-member-info-left{overflow:visible}'))
+  assert.ok(scoresOf(a.info)[0].getAttribute('style').startsWith('margin-left:12px;'))
+  assert.ok(wrongOf(a.info)[0].getAttribute('style').startsWith('margin-left:10px;'))
+})
+
 test('wrong team: tag goes right after the score, with the right team in the title', () => {
   const c = fakeClient()
   const a = seat(c, 0, 0, 111)
