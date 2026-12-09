@@ -88,3 +88,13 @@ test('resolveLanguage: a chosen language wins, auto and unknown follow the clien
   assert.equal(resolveLanguage('auto', 'zh-Hans'), 'zh-Hans')
   assert.equal(resolveLanguage('fr', 'zh-Hant'), 'zh-Hant')
 })
+
+test('team average label', () => {
+  const seen = {}
+  for (const l of ['en', 'zh-Hans', 'zh-Hant']) {
+    setLanguage(l)
+    seen[l] = t('teamAvg')
+  }
+  setLanguage('en')
+  assert.deepEqual(seen, { en: 'AVG', 'zh-Hans': '均分', 'zh-Hant': '均分' })
+})

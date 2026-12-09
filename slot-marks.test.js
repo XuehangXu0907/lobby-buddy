@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { slotMarks, startSlotMarks, MARK_CLASS, SCORE_CLASS, WRONG_CLASS } from './slot-marks.js'
+import { slotMarks, startSlotMarks, columnAverage, MARK_CLASS, SCORE_CLASS, WRONG_CLASS, AVG_CLASS } from './slot-marks.js'
+import { setLanguage } from './i18n.js'
 
 const names = { a: 'Ann#NA1', b: 'Bob#NA1', c: 'Cy#NA1', d: 'Dee#NA1', e: 'Eve#NA1' }
 const nameOf = id => names[id]
@@ -134,6 +135,9 @@ function fakeClient() {
   const columns = []
   for (const cls of ['custom-game-team-one', 'custom-game-team-two']) {
     const col = node('div', ['custom-game-team', cls])
+    const header = node('div', ['team-header'])
+    header.textContent = cls.endsWith('one') ? 'TEAM 1' : 'TEAM 2'
+    col.appendChild(header)
     const ul = node('ul', ['custom-game-team-members'])
     col.appendChild(ul)
     lobby.appendChild(col)
@@ -481,4 +485,92 @@ test('wrong team: removed when the lobby is not shown', () => {
   c.lobby.classes = ['custom-root']
   s.tick()
   assert.equal(wrongOf(a.info).length, 0)
+})
+
+// --- team average in the header
+
+const headerOf = (c, col) => c.lobby.querySelector(col === 0 ? '.custom-game-team-one' : '.custom-game-team-two').querySelector('.team-header')
+const avgOf = (c, col) => headerOf(c, col).querySelectorAll('.' + AVG_CLASS)
+
+test('team average: label then toned number inside the header, over ready non-none ratings only', () => {
+  setLanguage('en')
+  const c = fakeClient()
+  seat(c, 0, 0, 111)
+  seat(c, 0, 1, 222)
+  seat(c, 0, 2, 333)
+  seat(c, 0, 3, 444)
+  c.fill(c.columns[0], 4, true)
+  const players = [111, 222, 333, 444].map(id => ({ puuid: 'p' + id, summonerId: id }))
+  scoreGlue(c, players, { p111: ready(70), p222: ready(51, 'few'), p333: ready(0, 'none'), p444: { state: 'loading' } })
+  const span = avgOf(c, 0)
+  assert.equal(span.length, 1)
+  assert.equal(span[0].parentNode, headerOf(c, 0))
+  assert.equal(headerOf(c, 0).textContent, 'TEAM 1')
+  const [label, number] = span[0].children
+  assert.equal(label.textContent, 'AVG')
+  assert.ok(label.getAttribute('style').includes('color:#5b5a56') && label.getAttribute('style').includes('font-size:11px') && label.getAttribute('style').includes('margin-right:4px'))
+  assert.equal(number.textContent, '61')
+  assert.equal(number.style.color, '#0ac8b9')
+  assert.equal(number.style.fontSize, '14px')
+  assert.ok(span[0].getAttribute('style').includes('margin-left:12px'))
+  assert.equal(avgOf(c, 1).length, 0, 'a column without ratings gets none')
+})
+
+test('team average: tones, follows rating and seat changes, one span, removed with the lobby', () => {
+  setLanguage('zh-Hans')
+  const c = fakeClient()
+  seat(c, 1, 0, 111)
+  seat(c, 1, 1, 222)
+  const infos = { p111: ready(40), p222: ready(44) }
+  const s = scoreGlue(c, [{ puuid: 'p111', summonerId: 111 }, { puuid: 'p222', summonerId: 222 }], infos)
+  assert.equal(avgOf(c, 1)[0].children[0].textContent, '均分')
+  assert.equal(avgOf(c, 1)[0].children[1].textContent, '42')
+  assert.equal(avgOf(c, 1)[0].children[1].style.color, '#e84057')
+  const el = avgOf(c, 1)[0]
+  const writes = headerOf(c, 1).writes
+  s.tick()
+  assert.equal(avgOf(c, 1)[0], el)
+  assert.equal(headerOf(c, 1).writes, writes, 'unchanged: not rewritten')
+  infos.p111 = ready(50)
+  s.tick()
+  assert.equal(avgOf(c, 1).length, 1)
+  assert.equal(avgOf(c, 1)[0].children[1].textContent, '47')
+  assert.equal(avgOf(c, 1)[0].children[1].style.color, '#c8aa6e')
+  c.fill(c.columns[1], 0, true)
+  s.tick()
+  assert.equal(avgOf(c, 1)[0].children[1].textContent, '44')
+  c.fill(c.columns[1], 1, true)
+  s.tick()
+  assert.equal(avgOf(c, 1).length, 0)
+  infos.p111 = ready(80)
+  seat(c, 1, 0, 111)
+  s.tick()
+  assert.equal(avgOf(c, 1)[0].children[1].style.color, '#0ac8b9')
+  c.lobby.classes = ['custom-root']
+  s.tick()
+  assert.equal(c.doc.querySelectorAll('.' + AVG_CLASS).length, 0)
+  setLanguage('en')
+})
+
+test('team average: stop removes it, and a column without a header is skipped', () => {
+  const c = fakeClient()
+  seat(c, 0, 0, 111)
+  const s = scoreGlue(c, [{ puuid: 'p1', summonerId: 111 }], { p1: ready(55) })
+  assert.equal(avgOf(c, 0).length, 1)
+  s.stop()
+  assert.equal(avgOf(c, 0).length, 0)
+  const d = fakeClient()
+  seat(d, 0, 0, 111)
+  headerOf(d, 0).remove()
+  assert.doesNotThrow(() => scoreGlue(d, [{ puuid: 'p1', summonerId: 111 }], { p1: ready(55) }))
+})
+
+test('columnAverage: rounds the mean of the seated, ready, rated players', () => {
+  const c = fakeClient()
+  seat(c, 0, 0, 111)
+  seat(c, 0, 1, 222)
+  const players = [{ puuid: 'a', summonerId: 111 }, { puuid: 'b', summonerId: 222 }]
+  const col = c.lobby.querySelector('.custom-game-team-one')
+  assert.equal(columnAverage(col, players, id => ({ a: ready(50), b: ready(51) })[id]), 51)
+  assert.equal(columnAverage(col, players, () => undefined), null)
 })

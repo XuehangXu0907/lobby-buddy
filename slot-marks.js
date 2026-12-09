@@ -11,11 +11,14 @@ export const MARK_STYLE_ID = 'room-shuffle-marks-style'
 export const MARK_POLL_MS = 500
 export const SCORE_CLASS = 'rs-row-score'
 export const WRONG_CLASS = 'rs-wrong-team'
+export const AVG_CLASS = 'rs-team-avg'
 
 const SCORE_STYLE = 'margin-left:12px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;pointer-events:auto'
 const WRONG_STYLE =
   'margin-left:10px;padding:0 4px;font-size:11px;font-weight:700;line-height:16px;color:#e84057;' +
   'border:1px solid rgba(232,64,87,.55);border-radius:2px;white-space:nowrap;flex:none;pointer-events:auto'
+const AVG_STYLE = 'margin-left:12px;font-weight:700;white-space:nowrap;pointer-events:auto'
+const AVG_LABEL_STYLE = 'margin-right:4px;font-size:11px;font-weight:400;color:#5b5a56'
 const TONE_COLORS = { high: '#0ac8b9', mid: '#c8aa6e', low: '#e84057' }
 const DIM_COLOR = '#a09b8c'
 
@@ -33,6 +36,7 @@ const ROW = 'li.custom-game-team-member'
 const PLACEHOLDER = '.custom-team-member-placeholder'
 const INFO = '.custom-member-info-left'
 const NAME = '.custom-member-name'
+const HEADER = '.team-header'
 
 function shortName(name) {
   return String(name).split('#')[0]
@@ -146,6 +150,55 @@ function scoreColumn(doc, column, players, getInfo) {
   }
 }
 
+const toneOf = rating => (rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low')
+
+// The rounded mean rating of the seated players of a column whose rating is
+// ready and not mark 'none' (rows matched by summonerId, like the row scores);
+// null when there is none.
+export function columnAverage(column, players, getInfo) {
+  const ratings = []
+  for (const row of Array.from(column.querySelectorAll(ROW))) {
+    const id = row.id === undefined || row.id === null ? '' : String(row.id)
+    if (!id || row.querySelector(PLACEHOLDER)) continue
+    const player = players.find(p => p.summonerId !== undefined && p.summonerId !== null && String(p.summonerId) === id)
+    const info = player ? getInfo(player.puuid) : null
+    if (!info || info.state !== 'ready' || !info.rating || info.rating.mark === 'none') continue
+    if (Number.isFinite(info.rating.rating)) ratings.push(info.rating.rating)
+  }
+  return ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null
+}
+
+// Keeps one "AVG n" span at the end of the column's header (TEAM 1 / TEAM 2),
+// or none when the column has no ready rating.
+function avgColumn(doc, column, players, getInfo) {
+  const header = column.querySelector(HEADER)
+  if (!header) return
+  const spans = Array.from(header.querySelectorAll('.' + AVG_CLASS))
+  const avg = columnAverage(column, players, getInfo)
+  if (avg === null) {
+    removeAll(spans)
+    return
+  }
+  const label = t('teamAvg')
+  const sig = [label, avg].join('')
+  if (spans.length === 1 && spans[0].parentNode === header && spans[0].getAttribute('data-sig') === sig) return
+  removeAll(spans)
+  const span = doc.createElement('span')
+  span.className = AVG_CLASS
+  span.setAttribute('style', AVG_STYLE)
+  span.setAttribute('data-sig', sig)
+  const dim = doc.createElement('span')
+  dim.setAttribute('style', AVG_LABEL_STYLE)
+  dim.textContent = label
+  const number = doc.createElement('span')
+  number.style.color = TONE_COLORS[toneOf(avg)]
+  number.style.fontSize = '14px'
+  number.textContent = String(avg)
+  span.appendChild(dim)
+  span.appendChild(number)
+  header.appendChild(span)
+}
+
 // Keeps exactly one "wrong team" tag right after the score (or the name when
 // there is no score) of every seated row whose id (summonerId) is in wrong,
 // [{ summonerId, team }]; no other row keeps one.
@@ -195,6 +248,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
   const sweep = () => removeAll(doc.querySelectorAll('.' + MARK_CLASS))
   const sweepScores = () => removeAll(doc.querySelectorAll('.' + SCORE_CLASS))
   const sweepWrong = () => removeAll(doc.querySelectorAll('.' + WRONG_CLASS))
+  const sweepAvg = () => removeAll(doc.querySelectorAll('.' + AVG_CLASS))
   const tick = () => {
     try {
       const head = doc.head || doc.body
@@ -211,14 +265,20 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
       const scores = lobby && getScores ? getScores() : null
       if (!marks) sweep()
       const wrong = lobby && getWrong ? getWrong() : null
-      if (!scores) sweepScores()
+      if (!scores) {
+        sweepScores()
+        sweepAvg()
+      }
       if (!wrong || !wrong.length) sweepWrong()
       if (!lobby || (!marks && !scores && !wrong)) return
       COLUMNS.forEach((selector, i) => {
         const column = lobby.querySelector(selector)
         if (!column) return
         if (marks) markColumn(doc, column, marks[i === 0 ? 'team1' : 'team2'] || [])
-        if (scores) scoreColumn(doc, column, scores.players || [], scores.info)
+        if (scores) {
+          scoreColumn(doc, column, scores.players || [], scores.info)
+          avgColumn(doc, column, scores.players || [], scores.info)
+        }
         if (wrong && wrong.length) wrongColumn(doc, column, wrong)
       })
     } catch (e) {
@@ -227,5 +287,11 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
   }
   const timer = win.setInterval(tick, MARK_POLL_MS)
   tick()
-  return { tick, stop: () => win.clearInterval(timer) }
+  return {
+    tick,
+    stop: () => {
+      win.clearInterval(timer)
+      sweepAvg()
+    }
+  }
 }
