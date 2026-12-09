@@ -13,6 +13,30 @@ export const ROW_HEIGHT = 32
 // The client's display font, as its own flat buttons (INVITE) use it: they set
 // it inside their shadow root, so it cannot be read from the light DOM.
 export const BUTTON_FONT = 'var(--font-display, "LoL Display", serif)'
+// The custom lobby's name sits left of the row. A long name would run under the
+// row, so it is cut short with an ellipsis to end TITLE_GAP before the row.
+export const TITLE_SELECTOR = '.custom-lobby-show .lobby-header-detail.uppercase'
+export const TITLE_STYLE_ID = 'room-shuffle-title-style'
+export const TITLE_GAP = 16
+const TITLE_MIN = 60
+
+// The rule that cuts the lobby name to maxWidth px, or '' for no cut.
+export function titleClampCss(maxWidth) {
+  if (!Number.isFinite(maxWidth)) return ''
+  return (
+    `${TITLE_SELECTOR}{display:inline-block;max-width:${Math.max(TITLE_MIN, Math.floor(maxWidth))}px;` +
+    'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}'
+  )
+}
+
+// How wide the lobby name may be before it reaches the row (rowLeft), or null
+// when it fits as it is. scrollWidth is the full name even while it is cut.
+export function titleRoom(title, rowLeft) {
+  if (!title || !Number.isFinite(rowLeft) || !title.getBoundingClientRect) return null
+  const left = title.getBoundingClientRect().left
+  const room = rowLeft - TITLE_GAP - left
+  return Number.isFinite(room) && title.scrollWidth > room ? room : null
+}
 
 const ACTIONS_CSS = `
 #${ACTIONS_ID}{position:fixed;left:0;top:0;display:none;gap:6px;height:${ROW_HEIGHT}px;z-index:99999;
@@ -33,6 +57,9 @@ export function startActionButtons({ doc, win, onAction, reattach }) {
   style.id = ACTIONS_STYLE_ID
   style.textContent = ACTIONS_CSS
   doc.head.appendChild(style)
+  const titleStyle = doc.createElement('style')
+  titleStyle.id = TITLE_STYLE_ID
+  doc.head.appendChild(titleStyle)
 
   const root = doc.createElement('div')
   root.id = ACTIONS_ID
@@ -64,10 +91,14 @@ export function startActionButtons({ doc, win, onAction, reattach }) {
   const apply = () => {
     try {
       reattach(style, doc.head || doc.body)
+      reattach(titleStyle, doc.head || doc.body)
       if (reattach(root, doc.body)) written = {}
       const visible = Boolean(state) && spot !== null && spot.anchor === 'invite'
       write('display', visible ? 'flex' : 'none', v => (root.style.display = v))
-      if (!visible) return
+      if (!visible) {
+        write('titleCss', '', v => (titleStyle.textContent = v))
+        return
+      }
       write('left', spot.left - GEAR_GAP, v => (root.style.left = v + 'px'))
       write('top', spot.top, v => (root.style.top = v + 'px'))
       for (const name of ACTION_NAMES) {
@@ -77,6 +108,9 @@ export function startActionButtons({ doc, win, onAction, reattach }) {
         write(name + '.disabled', item.disabled === true, v => (button.disabled = v))
         write(name + '.title', item.title || '', v => (button.title = v))
       }
+      // After the row has its labels and place: keep a long lobby name clear of it.
+      const rowLeft = root.getBoundingClientRect ? root.getBoundingClientRect().left : NaN
+      write('titleCss', titleClampCss(titleRoom(doc.querySelector(TITLE_SELECTOR), rowLeft)), v => (titleStyle.textContent = v))
     } catch (e) {
       console.warn('[room-shuffle] action buttons failed', e)
     }
