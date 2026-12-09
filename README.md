@@ -1,5 +1,7 @@
 # room-shuffle
 
+English | [简体中文](README.zh-CN.md)
+
 A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies, made for ARAM Mayhem nights with friends.
 
 - **Shuffle with a preview.** Splits the lobby into two teams balanced by a Mayhem rating, shows both teams in a box under the buttons, and posts them to the lobby chat only when you press **Confirm** in that box.
