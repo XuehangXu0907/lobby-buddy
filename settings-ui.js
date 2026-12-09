@@ -28,6 +28,9 @@ export const BUTTON_SVG =
   'L3.83 13.96L1.10 13.46L1.10 10.54L3.83 10.04L4.84 7.61L3.26 5.33L5.33 3.26L7.61 4.84Z' +
   'M15.4 12a3.4 3.4 0 1 0 -6.8 0a3.4 3.4 0 1 0 6.8 0Z"/></svg>'
 const POLL_MS = 500
+// A missing anchor must stay missing this long before the gear hides (one bad frame
+// while the client re-renders must not close the popovers).
+export const ANCHOR_GONE_MS = 250
 // Anchors the button can be pinned to, in order: the first one really shown wins.
 // spot(rect, size) turns the measured rect into the button's { left, top }.
 // pick(el) optionally chooses the element whose rect is measured (default: el).
@@ -199,6 +202,10 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     let hidden = false
     // The spot last written to the button; an unchanged spot is not written again.
     let placed = null
+    // The last real anchor result and when the anchor was first seen missing.
+    let lastSpot = null
+    let missingSince = null
+    let goneTimer = null
 
     const view = () => ({ width: win.innerWidth, height: win.innerHeight })
     const place = spot => {
@@ -291,8 +298,29 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     // anchor's spot, clamped to the view (hidden with no anchor); returns whether it moved.
     const layout = () => {
       keepAttached()
-      const anchor = measureAnchor(doc, win)
-      const invite = anchor ? anchor.spot(anchor.rect, BUTTON_SIZE) : null
+      let anchor = measureAnchor(doc, win)
+      let invite = anchor ? anchor.spot(anchor.rect, BUTTON_SIZE) : null
+      if (invite) {
+        lastSpot = { anchor, invite }
+        missingSince = null
+      } else if (lastSpot) {
+        // Keep the last spot until the anchor has been missing for ANCHOR_GONE_MS.
+        const now = Date.now()
+        if (missingSince === null) missingSince = now
+        const left = ANCHOR_GONE_MS - (now - missingSince)
+        if (left > 0) {
+          ;({ anchor, invite } = lastSpot)
+          if (goneTimer === null && typeof win.setTimeout === 'function') {
+            goneTimer = win.setTimeout(() => {
+              goneTimer = null
+              pollTick()
+            }, left + 1)
+          }
+        } else {
+          lastSpot = null
+          missingSince = null
+        }
+      }
       let moved = false
       if (invite) {
         setHidden(false)

@@ -937,11 +937,24 @@ test('glue: the box closes when the roster changes', async () => {
   await settle()
 })
 
-test('glue: the box closes when the row hides', async () => {
+// Freezes Date.now for the test; the returned function moves it forward.
+function fakeClock(t) {
+  let now = 1000000
+  t.mock.method(Date, 'now', () => now)
+  return ms => {
+    now += ms
+  }
+}
+
+test('glue: the box closes when the row hides', async t => {
+  const advance = fakeClock(t)
   const g = await startGlue()
   await flush(g)
   assert.equal(boxOpen(g), true)
   g.client.invite = false
+  g.tick()
+  assert.equal(boxOpen(g), true, 'one missing check keeps the box')
+  advance(300)
   g.tick()
   assert.equal(g.row.style.display, 'none')
   assert.equal(boxOpen(g), false)
@@ -980,9 +993,13 @@ test('glue: a failed confirm keeps the box and toasts, a good one posts signed l
   assert.equal(g.toasts.length, toasts)
 })
 
-test('glue: the row hides when the gear leaves the INVITE spot and returns with it', async () => {
+test('glue: the row hides when the gear leaves the INVITE spot and returns with it', async t => {
+  const advance = fakeClock(t)
   const g = await startGlue()
   g.client.invite = false
+  g.tick()
+  assert.equal(g.row.style.display, 'flex', 'the last spot is kept at first')
+  advance(300)
   g.tick()
   assert.equal(g.row.style.display, 'none')
   g.client.invite = true

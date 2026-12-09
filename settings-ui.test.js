@@ -241,7 +241,17 @@ test('glue: without an anchor the gear is hidden, with a 500 ms tick', () => {
   assert.deepEqual([...f.intervals.values()].map(i => i.ms), [500])
 })
 
-test('glue: the gear shows again when an anchor returns and hides again when it goes', () => {
+// Freezes Date.now for the test; the returned function moves it forward.
+function fakeClock(t) {
+  let now = 1000000
+  t.mock.method(Date, 'now', () => now)
+  return ms => {
+    now += ms
+  }
+}
+
+test('glue: the gear shows again when an anchor returns and hides again when it goes', t => {
+  const advance = fakeClock(t)
   const f = fakeClient()
   assert.equal(f.hidden(), true)
   f.lobby.present = true
@@ -250,15 +260,46 @@ test('glue: the gear shows again when an anchor returns and hides again when it 
   assert.deepEqual(f.spot(), PIN_SPOT)
   f.lobby.present = false
   f.tick()
+  assert.equal(f.hidden(), false, 'kept for a moment')
+  assert.deepEqual(f.spot(), PIN_SPOT)
+  advance(300)
+  f.tick()
   assert.equal(f.hidden(), true)
 })
 
-test('glue: hiding the gear closes its popover', () => {
+test('glue: one frame without the anchor keeps the gear, popover and report; a returning anchor resets the wait', t => {
+  const advance = fakeClock(t)
+  const places = []
+  const f = fakeClient({ invite: {}, onPlace: p => places.push(p) })
+  f.fire(f.button, 'mousedown', { button: 0, clientX: 5, clientY: 5, preventDefault() {} })
+  f.fire(f.win, 'mouseup', {})
+  f.lobby.present = false
+  f.tick()
+  advance(200)
+  f.tick()
+  assert.ok(f.body.children.some(c => c.id === POPOVER_ID))
+  assert.equal(places.at(-1).anchor, 'invite')
+  f.lobby.present = true
+  f.tick()
+  f.lobby.present = false
+  advance(200)
+  f.tick()
+  assert.equal(f.hidden(), false, 'the wait restarted')
+  advance(300)
+  f.tick()
+  assert.equal(f.hidden(), true)
+  assert.equal(places.at(-1), null)
+})
+
+test('glue: hiding the gear closes its popover', t => {
+  const advance = fakeClock(t)
   const f = fakeClient({ invite: {} })
   f.fire(f.button, 'mousedown', { button: 0, clientX: 5, clientY: 5, preventDefault() {} })
   f.fire(f.win, 'mouseup', {})
   assert.ok(f.body.children.some(c => c.id === POPOVER_ID))
   f.lobby.present = false
+  f.tick()
+  advance(300)
   f.tick()
   assert.ok(!f.body.children.some(c => c.id === POPOVER_ID))
   assert.equal(f.hidden(), true)
@@ -494,7 +535,8 @@ test('glue: a hidden or covered top bar hides the gear', () => {
   assert.equal(empty.hidden(), true)
 })
 
-test('glue: onPlace hears the gear spot and which anchor it is pinned at', () => {
+test('glue: onPlace hears the gear spot and which anchor it is pinned at', t => {
+  const advance = fakeClock(t)
   const places = []
   const f = fakeClient({ invite: {}, onPlace: p => places.push(p) })
   assert.deepEqual(places.at(-1), { left: 695, top: 104, size: 32, anchor: 'invite' })
@@ -507,6 +549,8 @@ test('glue: onPlace hears the gear spot and which anchor it is pinned at', () =>
   f.tick()
   assert.equal(places.at(-1).anchor, 'topBar')
   f.bar.present = false
+  f.tick()
+  advance(300)
   f.tick()
   assert.equal(places.at(-1), null)
   assert.equal(f.hidden(), true)
