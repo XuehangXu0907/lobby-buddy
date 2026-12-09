@@ -280,27 +280,25 @@ test('glue: states without a rating show only the dim text, few games is a dim s
   assert.equal(badgesOf(one.c)[0].children[2].classes.includes('rs-dim'), true)
 })
 
-test('badge CSS: one-line plate with hairlines, centred at the top, in the client fonts', () => {
+test('badge CSS: one quiet line of small text, no plate or lines, centred at the top, in the client fonts', () => {
   const { doc, banner, win } = fakeClient()
   banner({ puuid: 'a' })
   startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }], getInfo: () => ready(50) })
   const css = doc.head.children.map(n => n.textContent).join('')
   for (const piece of [
-    'top:10px;left:50%;transform:translateX(-50%)',
-    'align-items:baseline;gap:0;padding:3px 16px 4px;white-space:nowrap',
-    'radial-gradient(ellipse at center,rgba(1,10,19,.92) 40%,rgba(1,10,19,.6) 75%,rgba(1,10,19,0) 100%)',
-    '.rs-lobby-badge::before{',
-    '.rs-lobby-badge::after{',
-    'rgba(200,170,110,.9)',
+    'top:12px;left:50%;transform:translateX(-50%)',
+    'align-items:baseline;gap:0;padding:0;white-space:nowrap;background:none',
+    'text-shadow:0 1px 2px rgba(0,0,0,.95)',
     'pointer-events:auto',
     'var(--font-display, "LoL Display", serif)',
     'var(--font-body, "LoL Body", sans-serif)',
-    'font-size:16px;font-weight:700',
-    'font-size:9.5px;font-weight:600;color:#a09b8c;text-transform:uppercase',
-    '.rs-sep{margin:0 6px;font-size:11px;font-weight:600;color:#785a28}',
-    '.rs-val{color:#f0e6d2}'
+    'font-size:12px;font-weight:700',
+    'font-size:9px;font-weight:600;color:#a09b8c;text-transform:uppercase',
+    '.rs-sep{margin:0 4px;font-size:10px;font-weight:600;color:#5b5a56}',
+    '.rs-val{color:#cdbe91}'
   ]) {
     assert.ok(css.includes(piece), piece)
   }
   assert.ok(!css.includes('border:1px solid'))
+  assert.ok(!css.includes('::before') && !css.includes('radial-gradient'))
 })

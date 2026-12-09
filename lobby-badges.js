@@ -1,5 +1,5 @@
 // Shows each member's Mayhem rating, KDA and frontline/ranged style as one
-// line on a dark plate under their banner in the client's normal (matchmade)
+// quiet line of text under their banner in the client's normal (matchmade)
 // party lobby. badgeView is pure; startLobbyBadges
 // is the DOM glue and touches nothing at import time. Placement idea only: the
 // markup and styling here are our own.
@@ -14,28 +14,24 @@ export const BADGE_POLL_MS = 500
 
 const DISPLAY_FONT = 'var(--font-display, "LoL Display", serif)'
 const BODY_FONT = 'var(--font-body, "LoL Body", sans-serif)'
-const HAIRLINE =
-  'content:"";position:absolute;left:0;right:0;height:1px;' +
-  'background:linear-gradient(90deg,transparent,rgba(200,170,110,.9),transparent)'
-
+// Quiet on purpose: small text with a soft shadow, no plate or lines (the
+// user found the plate too prominent on the banner).
 const BADGE_CSS =
-  '.rs-lobby-badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;' +
-  'flex-direction:row;align-items:baseline;gap:0;padding:3px 16px 4px;white-space:nowrap;' +
-  'background:radial-gradient(ellipse at center,rgba(1,10,19,.92) 40%,rgba(1,10,19,.6) 75%,rgba(1,10,19,0) 100%);' +
-  `font-family:${BODY_FONT};color:#a09b8c;pointer-events:auto}` +
-  `.rs-lobby-badge::before{${HAIRLINE};top:0}` +
-  `.rs-lobby-badge::after{${HAIRLINE};bottom:0}` +
-  `.rs-lobby-badge .rs-label{margin-right:4px;font-size:9.5px;font-weight:600;color:#a09b8c;text-transform:uppercase}` +
+  '.rs-lobby-badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;' +
+  'flex-direction:row;align-items:baseline;gap:0;padding:0;white-space:nowrap;background:none;' +
+  `font-family:${BODY_FONT};color:#a09b8c;opacity:.9;` +
+  'text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 4px rgba(0,0,0,.8);pointer-events:auto}' +
+  `.rs-lobby-badge .rs-label{margin-right:3px;font-size:9px;font-weight:600;color:#a09b8c;text-transform:uppercase}` +
   `.rs-lobby-badge .rs-tone-high,.rs-lobby-badge .rs-tone-mid,.rs-lobby-badge .rs-tone-low{` +
-  `font-family:${DISPLAY_FONT};font-size:16px;font-weight:700}` +
+  `font-family:${DISPLAY_FONT};font-size:12px;font-weight:700}` +
   '.rs-lobby-badge .rs-tone-high{color:#0ac8b9}' +
   '.rs-lobby-badge .rs-tone-mid{color:#c8aa6e}' +
   '.rs-lobby-badge .rs-tone-low{color:#e84057}' +
-  '.rs-lobby-badge .rs-dim{font-size:11px;font-weight:400;color:#a09b8c}' +
-  '.rs-lobby-badge .rs-note{margin-left:6px}' +
-  '.rs-lobby-badge .rs-part{font-size:11px;font-weight:600;color:#a09b8c}' +
-  '.rs-lobby-badge .rs-val{color:#f0e6d2}' +
-  '.rs-lobby-badge .rs-sep{margin:0 6px;font-size:11px;font-weight:600;color:#785a28}'
+  '.rs-lobby-badge .rs-dim{font-size:10px;font-weight:400;color:#a09b8c}' +
+  '.rs-lobby-badge .rs-note{margin-left:5px}' +
+  '.rs-lobby-badge .rs-part{font-size:10px;font-weight:600;color:#a09b8c}' +
+  '.rs-lobby-badge .rs-val{color:#cdbe91}' +
+  '.rs-lobby-badge .rs-sep{margin:0 4px;font-size:10px;font-weight:600;color:#5b5a56}'
 
 const BANNER = 'lol-regalia-parties-v2-element'
 const IDENTITY = '.player-identity-container'
