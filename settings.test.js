@@ -18,7 +18,8 @@ test('settings start with the defaults', () => {
     autoSwitch: false,
     autoAccept: false,
     declineAfterAccept: false,
-    benchNoCooldown: false
+    benchNoCooldown: false,
+    language: 'auto'
   })
   for (const key of Object.keys(SETTING_DEFAULTS)) assert.equal(settings.get(key), SETTING_DEFAULTS[key])
 })
@@ -70,4 +71,25 @@ test('settings onChange fires with key and value', () => {
   settings.onChange((key, value) => seen.push([key, value]))
   settings.set('benchNoCooldown', true)
   assert.deepEqual(seen, [['benchNoCooldown', true]])
+})
+
+test('the language setting defaults to auto and unknown stored values fall back to auto', () => {
+  assert.equal(SETTING_DEFAULTS.language, 'auto')
+  assert.equal(createSettings(fakeStore()).get('language'), 'auto')
+  for (const bad of ['fr', 5, null, undefined, {}]) {
+    const settings = createSettings(fakeStore({ 'room-shuffle/settings': { language: bad } }))
+    assert.equal(settings.get('language'), 'auto', String(bad))
+  }
+  for (const good of ['auto', 'en', 'zh-Hans', 'zh-Hant']) {
+    assert.equal(createSettings(fakeStore({ 'room-shuffle/settings': { language: good } })).get('language'), good)
+  }
+})
+
+test('setting the language stores it; an unknown value is stored as auto', () => {
+  const store = fakeStore()
+  const settings = createSettings(store)
+  settings.set('language', 'zh-Hant')
+  assert.equal(store.data.get('room-shuffle/settings').language, 'zh-Hant')
+  settings.set('language', 'klingon')
+  assert.equal(settings.get('language'), 'auto')
 })

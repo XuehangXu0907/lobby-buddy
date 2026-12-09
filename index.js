@@ -16,7 +16,7 @@ import { badgeView } from './lobby-badges.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startDragGuard } from './window-drag.js'
 import { checkForUpdate } from './update-check.js'
-import { t, pickLanguage, setLanguage, onLanguageChange } from './i18n.js'
+import { t, pickLanguage, setLanguage, resolveLanguage, onLanguageChange } from './i18n.js'
 
 // Shown in the settings popover; package.ps1 names the release zip after it.
 export const VERSION = '1.2.0'
@@ -620,6 +620,18 @@ export function reattach(el, parent) {
   }
 }
 
+// The client's own language, and the one shown: the settings' choice, or the client's for 'auto'.
+let clientLanguage = 'en'
+let marksView = null
+
+function applyLanguage() {
+  try {
+    setLanguage(resolveLanguage(settings ? settings.get('language') : 'auto', clientLanguage))
+  } catch (e) {
+    console.warn('[room-shuffle] language failed', e)
+  }
+}
+
 function render() {
   if (!actions) return
   try {
@@ -896,7 +908,10 @@ async function loadClientLanguage() {
     const res = await fetchWithTimeout(15000)('/riotclient/region-locale')
     if (!res.ok) return
     const data = await res.json()
-    if (data && typeof data.locale === 'string') setLanguage(pickLanguage(data.locale))
+    if (data && typeof data.locale === 'string') {
+      clientLanguage = pickLanguage(data.locale)
+      applyLanguage()
+    }
   } catch (e) {
     console.warn('[room-shuffle] locale fetch failed', e)
   }
@@ -905,17 +920,27 @@ async function loadClientLanguage() {
 export function load() {
   try {
     try {
-      setLanguage(pickLanguage(document.documentElement && document.documentElement.lang))
+      clientLanguage = pickLanguage(document.documentElement && document.documentElement.lang)
+      setLanguage(clientLanguage)
     } catch (e) {
       console.warn('[room-shuffle] page language failed', e)
     }
-    onLanguageChange(() => render())
+    onLanguageChange(() => {
+      render()
+      // Marks, scores and tags would otherwise wait for their next 500 ms tick.
+      try {
+        if (marksView) marksView.tick()
+      } catch (e) {
+        console.warn('[room-shuffle] slot marks refresh failed', e)
+      }
+    })
     try {
       settings = createSettings(window.DataStore)
     } catch (e) {
       console.warn('[room-shuffle] settings failed', e)
       settings = createSettings(undefined)
     }
+    applyLanguage()
     ratings = createRatings({ fetchFn: fetchWithTimeout(15000) })
     autoSwitch = createAutoSwitch({
       fetchFn: fetchWithTimeout(15000),
@@ -928,7 +953,7 @@ export function load() {
     })
     autoSwitch.setEnabled(settings.get('autoSwitch') === true)
     try {
-      startSlotMarks({
+      marksView = startSlotMarks({
         doc: document,
         win: window,
         getMarks: () => (roster ? slotMarksFor(result, teamPlan, roster, nameOf) : null),
@@ -941,6 +966,7 @@ export function load() {
     }
     settings.onChange((key, value) => {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
+      if (key === 'language') applyLanguage()
     })
     try {
       actions = startActionButtons({ doc: document, win: window, onAction, reattach })

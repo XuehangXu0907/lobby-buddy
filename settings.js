@@ -8,14 +8,19 @@ export const SETTING_DEFAULTS = {
   autoSwitch: false,
   autoAccept: false,
   declineAfterAccept: false,
-  benchNoCooldown: false
+  benchNoCooldown: false,
+  // 'auto' follows the client's locale.
+  language: 'auto'
 }
+
+export const LANGUAGE_CHOICES = ['auto', 'en', 'zh-Hans', 'zh-Hant']
 
 export function createSettings(store) {
   let values = { ...SETTING_DEFAULTS }
   try {
     const saved = store && store.get(SETTINGS_KEY)
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) values = { ...values, ...saved }
+    if (!LANGUAGE_CHOICES.includes(values.language)) values.language = 'auto'
   } catch (e) {
     console.warn('[room-shuffle] settings read failed', e)
   }
@@ -24,6 +29,7 @@ export function createSettings(store) {
   return {
     get: key => values[key],
     set(key, value) {
+      if (key === 'language' && !LANGUAGE_CHOICES.includes(value)) value = 'auto'
       values = { ...values, [key]: value }
       try {
         if (store) store.set(SETTINGS_KEY, values)

@@ -8,7 +8,7 @@ A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies,
 - **On the client's own lists.** Empty seats show who should sit there, players on the wrong team are tagged, and seated players show their rating. **Remind** posts who still needs to move.
 - **Ratings in normal Mayhem lobbies** on each member's banner, with the breakdown on hover.
 - Optional tools (off by default): auto switch to your team from the chat plan, auto accept, decline after accept, ARAM free bench swap.
-- Text follows the client language (English, Simplified Chinese, Traditional Chinese).
+- Text follows the client language (English, Simplified Chinese, Traditional Chinese); the language can also be chosen in the settings.
 
 ## Install
 

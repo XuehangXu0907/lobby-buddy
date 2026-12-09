@@ -1027,3 +1027,38 @@ test('notifyUpdate toasts once per client start', () => {
     else globalThis.window = saved
   }
 })
+
+test('glue: choosing a language in the settings relabels the buttons and the popover; auto returns to the client', async () => {
+  const g = await startGlue()
+  const press = () => {
+    const gear = g.byId(BUTTON_ID_FOR_TEST)
+    ;(gear.listeners.mousedown || []).forEach(fn => fn({ button: 0, clientX: 1, clientY: 1, preventDefault() {} }))
+    ;(g.win.listeners.mouseup || []).forEach(fn => fn({}))
+  }
+  press()
+  const pop = g.byId(POPOVER_ID)
+  assert.ok(pop, 'the popover opens')
+  // A shuffle lock from an earlier test may add a countdown to the first label.
+  const labels = () => g.labels().map(l => l.replace(/ \d+s$/, ''))
+  const choose = value => (pop.listeners.change || []).forEach(fn => fn({ target: { dataset: { key: 'language' }, value } }))
+  try {
+    // The fake client's locale is zh_CN.
+    assert.deepEqual(labels(), ['随机分队', '确认', '提醒换边'])
+    choose('en')
+    assert.deepEqual(labels(), ['Shuffle', 'Confirm', 'Remind'])
+    assert.ok(pop.innerHTML.includes('<span>Language</span>'))
+    assert.ok(pop.innerHTML.includes('Balance by rating'))
+    assert.ok(pop.innerHTML.includes('<option value="en" selected>'))
+    assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Room shuffle settings')
+    choose('zh-Hant')
+    assert.deepEqual(labels(), ['隨機分隊', '確認', '提醒換邊'])
+    assert.ok(pop.innerHTML.includes('<span>語言</span>'))
+    choose('auto')
+    assert.deepEqual(labels(), ['随机分队', '确认', '提醒换边'])
+    assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
+    assert.ok(pop.innerHTML.includes('<span>语言</span>'))
+    assert.equal(g.win.DataStore.get('room-shuffle/settings').language, 'auto')
+  } finally {
+    choose('auto')
+  }
+})

@@ -6,6 +6,7 @@
 import { escapeHtml, clampPosition, reattach } from './index.js'
 import { t, onLanguageChange } from './i18n.js'
 import { ACTIONS_ID } from './action-buttons.js'
+import { LANGUAGE_CHOICES } from './settings.js'
 
 export const BUTTON_ID = 'room-shuffle-settings'
 export const POPOVER_ID = 'room-shuffle-settings-pop'
@@ -62,6 +63,11 @@ export const SETTING_ITEMS = [
   { key: 'declineAfterAccept', labelKey: 'setDeclineAfterAccept' },
   { key: 'benchNoCooldown', labelKey: 'setBenchNoCooldown' }
 ]
+
+// The client's body font; the popover does not inherit it.
+export const POPOVER_FONT = 'var(--font-body, "LoL Body", sans-serif)'
+// Language names are always written in their own language.
+const LANGUAGE_NAMES = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文' }
 
 // Default spot: left edge, mid-height.
 export function fallbackSpot(view, size) {
@@ -129,7 +135,15 @@ export function buildSettingsHtml(values, version, update) {
   const link = update && update.latest
     ? ` · <a class="rs-set-upd" href="${escapeHtml(update.url)}" data-url="${escapeHtml(update.url)}">${escapeHtml(t('updateAvailable', { v: update.latest }))}</a>`
     : ''
-  return rows + `<div class="rs-set-ver">v${escapeHtml(version)}${link}</div>`
+  const chosen = LANGUAGE_CHOICES.includes(values.language) ? values.language : 'auto'
+  const options = LANGUAGE_CHOICES.map(code => {
+    const label = code === 'auto' ? t('langAuto') : LANGUAGE_NAMES[code]
+    return `<option value="${code}"${code === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`
+  }).join('')
+  const language =
+    `<label class="rs-set-lang"><span>${escapeHtml(t('setLanguage'))}</span>` +
+    `<select data-key="language">${options}</select></label>`
+  return rows + language + `<div class="rs-set-ver">v${escapeHtml(version)}${link}</div>`
 }
 
 const SETTINGS_CSS = `
@@ -149,7 +163,7 @@ const SETTINGS_CSS = `
 #${BUTTON_ID}.${FLAT_CLASS}:hover svg{filter:none}
 #${BUTTON_ID}.${FLAT_CLASS}:hover svg path{fill:#f0e6d2}
 #${POPOVER_ID}{position:fixed;z-index:99999;min-width:170px;padding:8px 10px;box-sizing:border-box;
-  font-family:inherit;font-size:13px;color:#a09b8c;background:rgba(1,10,19,.94);border:1px solid #785a28;
+  font-family:${POPOVER_FONT};font-size:13px;color:#a09b8c;background:rgba(1,10,19,.94);border:1px solid #785a28;
   pointer-events:auto}
 #${POPOVER_ID} .rs-set-row{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer;color:#a09b8c;
   transition:color .15s}
@@ -161,6 +175,12 @@ const SETTINGS_CSS = `
 #${POPOVER_ID} .rs-set-row input:checked{border-color:#f0e6d2;background:#c8aa6e}
 #${POPOVER_ID} .rs-set-row input:focus-visible{box-shadow:0 0 0 1px #f0e6d2}
 #${POPOVER_ID} .rs-set-row input:checked + span{color:#f0e6d2}
+#${POPOVER_ID} .rs-set-lang{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 5px;
+  color:#a09b8c}
+#${POPOVER_ID} select{height:20px;margin:0;padding:0 2px;box-sizing:border-box;font-family:${POPOVER_FONT};font-size:12px;
+  color:#cdbe91;background:#010a13;border:1px solid #785a28;border-radius:0;outline:none;cursor:pointer}
+#${POPOVER_ID} select:hover,#${POPOVER_ID} select:focus{border-color:#c8aa6e}
+#${POPOVER_ID} select option{background:#010a13;color:#cdbe91}
 #${POPOVER_ID} .rs-set-ver{margin-top:6px;text-align:right;color:#5b5a56;font-size:10px}
 #${POPOVER_ID} .rs-set-upd{color:#c8aa6e;text-decoration:underline;cursor:pointer}
 `
@@ -232,6 +252,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     const fillPop = () => {
       const values = {}
       for (const { key } of SETTING_ITEMS) values[key] = settings.get(key)
+      values.language = settings.get('language')
       pop.innerHTML = buildSettingsHtml(values, version, getUpdate ? getUpdate() : null)
     }
     // The client language arrived or changed: relabel the button and an open popover.
@@ -254,7 +275,8 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       pop.addEventListener('change', event => {
         try {
           const key = event.target && event.target.dataset && event.target.dataset.key
-          if (key) settings.set(key, event.target.checked === true)
+          if (key === 'language') settings.set(key, event.target.value)
+          else if (key) settings.set(key, event.target.checked === true)
         } catch (e) {
           console.warn('[room-shuffle] settings change failed', e)
         }

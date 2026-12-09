@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pickLanguage, setLanguage, getLanguage, onLanguageChange, t } from './i18n.js'
+import { pickLanguage, resolveLanguage, setLanguage, getLanguage, onLanguageChange, t } from './i18n.js'
 import { buildActionState, formatChatMessages } from './index.js'
 import { buildSettingsHtml } from './settings-ui.js'
 import { parseTeamLine } from './autoswitch.js'
@@ -80,4 +80,11 @@ test('English toast and note strings exist', () => {
   assert.equal(t('previewTitle'), 'Shuffle result')
   assert.equal(t('previewAvg', { n: 52 }), 'avg 52')
   assert.equal(t('unknownPlayer'), 'Unknown player')
+})
+
+test('resolveLanguage: a chosen language wins, auto and unknown follow the client', () => {
+  assert.equal(resolveLanguage('en', 'zh-Hans'), 'en')
+  assert.equal(resolveLanguage('zh-Hant', 'en'), 'zh-Hant')
+  assert.equal(resolveLanguage('auto', 'zh-Hans'), 'zh-Hans')
+  assert.equal(resolveLanguage('fr', 'zh-Hant'), 'zh-Hant')
 })

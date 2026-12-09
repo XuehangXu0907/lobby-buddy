@@ -50,6 +50,8 @@ const en = {
   setAutoAccept: 'Auto accept',
   setDeclineAfterAccept: 'Decline after accept',
   setBenchNoCooldown: 'ARAM free bench swap',
+  setLanguage: 'Language',
+  langAuto: 'Auto (client)',
   settingsTitle: 'Room shuffle settings',
   chatTeam1: 'Team 1',
   chatTeam2: 'Team 2',
@@ -103,6 +105,8 @@ const zhHans = {
   setAutoAccept: '自动接受对局',
   setDeclineAfterAccept: '接受后还能拒绝',
   setBenchNoCooldown: '大乱斗秒换英雄',
+  setLanguage: '语言',
+  langAuto: '跟随客户端',
   settingsTitle: '分队助手设置',
   chatTeam1: '一队',
   chatTeam2: '二队',
@@ -154,6 +158,8 @@ const zhHant = {
   setAutoAccept: '自動接受對局',
   setDeclineAfterAccept: '接受後還能拒絕',
   setBenchNoCooldown: '大亂鬥秒換英雄',
+  setLanguage: '語言',
+  langAuto: '跟隨客戶端',
   settingsTitle: '分隊助手設定',
   chatTeam1: '一隊',
   chatTeam2: '二隊'
@@ -168,6 +174,11 @@ export function pickLanguage(locale) {
   if (!text.startsWith('zh')) return 'en'
   if (text.includes('hant') || text === 'zh_tw' || text === 'zh_hk') return 'zh-Hant'
   return 'zh-Hans'
+}
+
+// The language to show for a stored choice: 'auto' (or anything unknown) is the client's.
+export function resolveLanguage(choice, clientLanguage) {
+  return LANGUAGES.includes(choice) ? choice : clientLanguage
 }
 
 let current = 'en'

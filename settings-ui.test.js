@@ -41,7 +41,7 @@ test('fallbackSpot sits at the left edge at mid-height', () => {
 
 test('buildSettingsHtml lists five checkboxes in order with labels', () => {
   const html = buildSettingsHtml(values, '1.2.0')
-  const keys = [...html.matchAll(/data-key="(\w+)"/g)].map(m => m[1])
+  const keys = [...html.matchAll(/<input type="checkbox" data-key="(\w+)"/g)].map(m => m[1])
   assert.deepEqual(keys, ['balance', 'autoSwitch', 'autoAccept', 'declineAfterAccept', 'benchNoCooldown'])
   const labels = ['按评分配平', '自动换边', '自动接受对局', '接受后还能拒绝', '大乱斗秒换英雄']
   let at = -1
@@ -129,7 +129,7 @@ const INVITE_RECT = { left: 743, top: 104, width: 278, height: 32 }
 
 // invite: { rect, hit } adds the custom lobby's INVITE row. hit says what is at
 // the row's centre: 'invite' (default), 'client' (another screen), 'popover'.
-function fakeClient({ saved, invite, normal, topBar, onPlace } = {}) {
+function fakeClient({ saved, invite, normal, topBar, onPlace, settings } = {}) {
   const lobby = { present: false, rect: INVITE_RECT, hit: 'invite', hasPoint: true }
   if (invite) Object.assign(lobby, invite, { present: true })
   const normalLobby = { present: false, rect: NORMAL_RECT, hit: 'invite' }
@@ -231,7 +231,7 @@ function fakeClient({ saved, invite, normal, topBar, onPlace } = {}) {
     },
     DataStore: { get: key => store.get(key), set: (key, value) => store.set(key, value) }
   }
-  startSettingsButton({ settings: createSettings(undefined), doc, win, version: '1.2.0', onPlace })
+  startSettingsButton({ settings: settings || createSettings(undefined), doc, win, version: '1.2.0', onPlace })
   const button = body.children.find(c => c.id === BUTTON_ID)
   return {
     doc,
@@ -585,4 +585,68 @@ test('buildSettingsHtml adds an escaped update link to the version line', () => 
   assert.ok(buildSettingsHtml(values, '1.2.0', { latest: '1.2.1', url: 'https://x' }).includes('>有新版本 1.2.1</a>'))
   const evil = buildSettingsHtml(values, '1.2.0', { latest: '<i>', url: 'https://x' })
   assert.ok(!evil.includes('<i>'))
+})
+
+// --- language row
+
+test('buildSettingsHtml shows the language select with the stored value selected, in each UI language', () => {
+  const want = {
+    en: ['Language', 'Auto (client)'],
+    'zh-Hans': ['语言', '跟随客户端'],
+    'zh-Hant': ['語言', '跟隨客戶端']
+  }
+  try {
+    for (const [lang, [label, auto]] of Object.entries(want)) {
+      setLanguage(lang)
+      for (const stored of ['auto', 'en', 'zh-Hans', 'zh-Hant']) {
+        const html = buildSettingsHtml({ ...values, language: stored }, '1.2.0')
+        assert.ok(html.indexOf('<select data-key="language">') > html.lastIndexOf('data-key="benchNoCooldown"'), lang)
+        assert.ok(html.includes(`<span>${label}</span>`), lang)
+        const options = [...html.matchAll(/<option value="([^"]+)"( selected)?>([^<]*)<\/option>/g)]
+        assert.deepEqual(options.map(m => [m[1], m[3]]), [
+          ['auto', auto], ['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文']
+        ], lang)
+        assert.deepEqual(options.filter(m => m[2]).map(m => m[1]), [stored], lang)
+      }
+    }
+    // An unknown or missing stored value shows auto.
+    assert.ok(buildSettingsHtml({ ...values, language: 'xx' }, '1.2.0').includes('<option value="auto" selected>'))
+    assert.ok(buildSettingsHtml(values, '1.2.0').includes('<option value="auto" selected>'))
+  } finally {
+    setLanguage('zh-Hans')
+  }
+})
+
+test('glue: the language select change is stored and relabels the open popover', () => {
+  const settings = createSettings(undefined)
+  const seen = []
+  settings.onChange((key, value) => seen.push([key, value]))
+  const f = fakeClient({ invite: {}, settings })
+  f.fire(f.button, 'mousedown', { button: 0, clientX: 5, clientY: 5, preventDefault() {} })
+  f.fire(f.win, 'mouseup', {})
+  const pop = f.body.children.find(x => x.id === POPOVER_ID)
+  assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
+  try {
+    f.fire(pop, 'change', { target: { dataset: { key: 'language' }, value: 'en' } })
+    assert.deepEqual(seen, [['language', 'en']])
+    assert.equal(settings.get('language'), 'en')
+    // The plugin (index.js) switches the language on this change; here do the same.
+    setLanguage('en')
+    assert.ok(pop.innerHTML.includes('<span>Language</span>'))
+    assert.ok(pop.innerHTML.includes('<option value="en" selected>English</option>'))
+    assert.equal(f.button.title, 'Room shuffle settings')
+  } finally {
+    setLanguage('zh-Hans')
+  }
+})
+
+test('settings CSS: the popover and its select use the client body font and a flat gold select', () => {
+  const f = fakeClient({ saved: { left: 100, top: 5 } })
+  const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
+  const font = 'var(--font-body, "LoL Body", sans-serif)'
+  assert.ok(css.includes(`#${POPOVER_ID}{position:fixed;z-index:99999;min-width:170px;padding:8px 10px;box-sizing:border-box;\n  font-family:${font};`))
+  assert.ok(!css.includes('font-family:inherit'))
+  assert.ok(css.includes(`${POPOVER_ID} select{height:20px;`))
+  assert.ok(css.includes(`font-family:${font};font-size:12px;\n  color:#cdbe91;background:#010a13;border:1px solid #785a28;border-radius:0;`))
+  assert.ok(css.includes('select:hover,#room-shuffle-settings-pop select:focus{border-color:#c8aa6e}'))
 })
