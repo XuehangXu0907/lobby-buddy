@@ -1,15 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  fallbackSpot,
   inviteSpot,
   topBarSpot,
-  chooseSpot,
   buildSettingsHtml,
   startSettingsButton,
   BUTTON_ID,
   POPOVER_ID,
-  BUTTON_POSITION_KEY,
   FLAT_CLASS
 } from './settings-ui.js'
 import { createSettings } from './settings.js'
@@ -26,18 +23,6 @@ const values = {
 }
 
 const view = { width: 1280, height: 720 }
-
-test('chooseSpot: a saved spot wins and is clamped', () => {
-  assert.deepEqual(chooseSpot({ saved: { left: 5000, top: 40 }, view, size: 24 }), { left: 1256, top: 40 })
-})
-
-test('chooseSpot: without a saved spot it is the left-edge mid-height spot', () => {
-  assert.deepEqual(chooseSpot({ saved: null, view, size: 24 }), { left: 0, top: 348 })
-})
-
-test('fallbackSpot sits at the left edge at mid-height', () => {
-  assert.deepEqual(fallbackSpot({ width: 1280, height: 720 }, 24), { left: 0, top: 348 })
-})
 
 test('buildSettingsHtml lists five checkboxes in order with labels', () => {
   const html = buildSettingsHtml(values, '1.2.0')
@@ -129,7 +114,7 @@ const INVITE_RECT = { left: 743, top: 104, width: 278, height: 32 }
 
 // invite: { rect, hit } adds the custom lobby's INVITE row. hit says what is at
 // the row's centre: 'invite' (default), 'client' (another screen), 'popover'.
-function fakeClient({ saved, invite, normal, topBar, onPlace, settings } = {}) {
+function fakeClient({ invite, normal, topBar, onPlace, settings } = {}) {
   const lobby = { present: false, rect: INVITE_RECT, hit: 'invite', hasPoint: true }
   if (invite) Object.assign(lobby, invite, { present: true })
   const normalLobby = { present: false, rect: NORMAL_RECT, hit: 'invite' }
@@ -213,7 +198,6 @@ function fakeClient({ saved, invite, normal, topBar, onPlace, settings } = {}) {
   }
   const intervals = new Map()
   let nextId = 1
-  const store = new Map(saved ? [[BUTTON_POSITION_KEY, saved]] : [])
   const win = {
     innerWidth: 1280,
     innerHeight: 720,
@@ -228,8 +212,7 @@ function fakeClient({ saved, invite, normal, topBar, onPlace, settings } = {}) {
     },
     clearInterval(id) {
       intervals.delete(id)
-    },
-    DataStore: { get: key => store.get(key), set: (key, value) => store.set(key, value) }
+    }
   }
   startSettingsButton({ settings: settings || createSettings(undefined), doc, win, version: '1.2.0', onPlace })
   const button = body.children.find(c => c.id === BUTTON_ID)
@@ -239,59 +222,58 @@ function fakeClient({ saved, invite, normal, topBar, onPlace, settings } = {}) {
     head,
     win,
     intervals,
-    store,
     button,
     queried,
     lobby,
     normalLobby,
     bar,
     spot: () => ({ left: parseFloat(button.style.left), top: parseFloat(button.style.top) }),
+    hidden: () => button.style.display === 'none',
     tick: () => [...intervals.values()].forEach(i => i.fn()),
     fire: (target, type, event) => (target.listeners[type] || []).forEach(fn => fn(event))
   }
 }
 
-const EDGE_SPOT = { left: 0, top: 344 }
-
-test('glue: the default spot is the left edge at mid-height, with a 500 ms tick', () => {
+test('glue: without an anchor the gear is hidden, with a 500 ms tick', () => {
   const f = fakeClient()
-  assert.deepEqual(f.spot(), EDGE_SPOT)
+  assert.equal(f.hidden(), true)
   assert.deepEqual([...f.intervals.values()].map(i => i.ms), [500])
 })
 
-test('glue: a saved spot wins and is clamped to the view, also after a resize', () => {
-  const f = fakeClient({ saved: { left: 5000, top: 40 } })
-  assert.deepEqual(f.spot(), { left: 1248, top: 40 })
-  f.win.innerWidth = 800
-  f.fire(f.win, 'resize', {})
-  assert.deepEqual(f.spot(), { left: 768, top: 40 })
+test('glue: the gear shows again when an anchor returns and hides again when it goes', () => {
+  const f = fakeClient()
+  assert.equal(f.hidden(), true)
+  f.lobby.present = true
+  f.tick()
+  assert.equal(f.hidden(), false)
+  assert.deepEqual(f.spot(), PIN_SPOT)
+  f.lobby.present = false
+  f.tick()
+  assert.equal(f.hidden(), true)
+})
+
+test('glue: hiding the gear closes its popover', () => {
+  const f = fakeClient({ invite: {} })
+  f.fire(f.button, 'mousedown', { button: 0, clientX: 5, clientY: 5, preventDefault() {} })
+  f.fire(f.win, 'mouseup', {})
+  assert.ok(f.body.children.some(c => c.id === POPOVER_ID))
+  f.lobby.present = false
+  f.tick()
+  assert.ok(!f.body.children.some(c => c.id === POPOVER_ID))
+  assert.equal(f.hidden(), true)
 })
 
 test('glue: a tick that finds the same spot leaves the button alone', () => {
-  const f = fakeClient()
+  const f = fakeClient({ invite: {} })
   const writes = f.button.styleWrites
   f.tick()
   f.tick()
   assert.equal(f.button.styleWrites, writes)
 })
 
-test('glue: a tick during a drag leaves the button under the mouse; the drag saves the spot', () => {
-  const f = fakeClient()
-  f.fire(f.button, 'mousedown', { button: 0, clientX: 5, clientY: 350, preventDefault() {} })
-  f.fire(f.win, 'mousemove', { buttons: 1, clientX: 300, clientY: 400 })
-  assert.deepEqual(f.spot(), { left: 295, top: 394 })
-  f.tick()
-  assert.deepEqual(f.spot(), { left: 295, top: 394 })
-  f.fire(f.win, 'mouseup', {})
-  assert.deepEqual(f.store.get(BUTTON_POSITION_KEY), { left: 295, top: 394 })
-  assert.equal(f.intervals.size, 1)
-  f.tick()
-  assert.deepEqual(f.spot(), { left: 295, top: 394 })
-})
-
-for (const saved of [undefined, { left: 100, top: 5 }]) {
-  test(`glue: the tick re-attaches a detached button without touching the top bar (${saved ? 'saved' : 'default'} spot)`, () => {
-    const f = fakeClient({ saved })
+for (const anchors of [{ invite: {} }, { normal: {} }]) {
+  test(`glue: the tick re-attaches a detached button without touching the top bar (${Object.keys(anchors)[0]})`, () => {
+    const f = fakeClient(anchors)
     const copy = f.doc.createElement('div')
     copy.id = BUTTON_ID
     // The client swaps the button for a dead copy with the same id.
@@ -302,7 +284,7 @@ for (const saved of [undefined, { left: 100, top: 5 }]) {
     assert.equal(f.button.isConnected, true)
     assert.equal(copy.isConnected, false)
     assert.deepEqual(f.body.children.filter(c => c.id === BUTTON_ID), [f.button])
-    assert.deepEqual(f.spot(), saved || EDGE_SPOT)
+    assert.deepEqual(f.spot(), anchors.invite ? PIN_SPOT : NORMAL_SPOT)
     assert.deepEqual(
       f.queried.filter(
         q =>
@@ -341,7 +323,7 @@ test('glue: the outside-click closer listens in the capture phase', () => {
 })
 
 test('glue: the popover checkboxes are gold diamonds, not the browser default', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 } })
+  const f = fakeClient({ invite: {} })
   const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
   assert.ok(css.includes('.rs-set-row input{-webkit-appearance:none;appearance:none;'))
   assert.ok(css.includes('transform:rotate(45deg)'))
@@ -351,7 +333,7 @@ test('glue: the popover checkboxes are gold diamonds, not the browser default', 
 })
 
 test('glue: the button holds the gold gear in a round hextech-style button', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 } })
+  const f = fakeClient({ invite: {} })
   assert.ok(f.button.innerHTML.startsWith('<svg viewBox="0 0 24 24" width="20" height="20"'))
   assert.ok(f.button.innerHTML.includes('fill="url(#rs-gear-gold)"'))
   assert.ok(!f.button.textContent)
@@ -377,20 +359,17 @@ test('inviteSpot: null for a missing or empty rect', () => {
 
 const PIN_SPOT = { left: 695, top: 104 }
 
-test('glue: in a custom lobby the button is pinned left of INVITE, over a saved spot', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 }, invite: {} })
+test('glue: in a custom lobby the button is pinned left of INVITE', () => {
+  const f = fakeClient({ invite: {} })
   assert.deepEqual(f.spot(), PIN_SPOT)
 })
 
 test('glue: no invite row, a zero-sized one or one covered by the client is not pinned', () => {
-  assert.deepEqual(fakeClient().spot(), EDGE_SPOT)
-  assert.deepEqual(fakeClient({ saved: { left: 100, top: 5 } }).spot(), { left: 100, top: 5 })
+  assert.equal(fakeClient().hidden(), true)
   const empty = fakeClient({ invite: { rect: { left: 743, top: 104, width: 0, height: 0 } } })
-  assert.deepEqual(empty.spot(), EDGE_SPOT)
-  const covered = fakeClient({ saved: { left: 100, top: 5 }, invite: { hit: 'client' } })
-  assert.deepEqual(covered.spot(), { left: 100, top: 5 })
-  const coveredEdge = fakeClient({ invite: { hit: 'client' } })
-  assert.deepEqual(coveredEdge.spot(), EDGE_SPOT)
+  assert.equal(empty.hidden(), true)
+  const covered = fakeClient({ invite: { hit: 'client' } })
+  assert.equal(covered.hidden(), true)
 })
 
 const NORMAL_SPOT = { left: 886, top: 93 }
@@ -400,7 +379,7 @@ test('inviteSpot: normal lobby buttons with gap 0 give left 890, top 95', () => 
 })
 
 test('glue: in a normal lobby the button is pinned left of the round buttons', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 }, normal: {} })
+  const f = fakeClient({ normal: {} })
   assert.deepEqual(f.spot(), NORMAL_SPOT)
 })
 
@@ -416,9 +395,7 @@ test('glue: a hidden or covered custom container falls back to the normal one', 
 })
 
 test('glue: a covered normal container is not pinned', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 }, normal: { hit: 'client' } })
-  assert.deepEqual(f.spot(), { left: 100, top: 5 })
-  assert.deepEqual(fakeClient({ normal: { hit: 'client' } }).spot(), EDGE_SPOT)
+  assert.equal(fakeClient({ normal: { hit: 'client' } }).hidden(), true)
 })
 
 test('glue: our own popover over INVITE does not unpin the button', () => {
@@ -426,17 +403,6 @@ test('glue: our own popover over INVITE does not unpin the button', () => {
   assert.deepEqual(f.spot(), PIN_SPOT)
   f.tick()
   assert.deepEqual(f.spot(), PIN_SPOT)
-})
-
-test('glue: the tick unpins when the lobby goes away and pins when it appears', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 } })
-  assert.deepEqual(f.spot(), { left: 100, top: 5 })
-  f.lobby.present = true
-  f.tick()
-  assert.deepEqual(f.spot(), PIN_SPOT)
-  f.lobby.present = false
-  f.tick()
-  assert.deepEqual(f.spot(), { left: 100, top: 5 })
 })
 
 test('glue: a pinned tick and resize write styles only when the spot changes', () => {
@@ -448,19 +414,6 @@ test('glue: a pinned tick and resize write styles only when the spot changes', (
   f.lobby.rect = { ...INVITE_RECT, left: 800 }
   f.fire(f.win, 'resize', {})
   assert.deepEqual(f.spot(), { left: 752, top: 104 })
-})
-
-test('glue: a drag while pinned neither moves the button nor saves a spot', () => {
-  const f = fakeClient({ invite: {} })
-  f.fire(f.button, 'mousedown', { button: 0, clientX: 705, clientY: 110, preventDefault() {} })
-  f.fire(f.win, 'mousemove', { buttons: 1, clientX: 300, clientY: 400 })
-  assert.deepEqual(f.spot(), PIN_SPOT)
-  f.fire(f.win, 'mouseup', {})
-  assert.deepEqual(f.spot(), PIN_SPOT)
-  assert.equal(f.store.has(BUTTON_POSITION_KEY), false)
-  f.lobby.present = false
-  f.tick()
-  assert.deepEqual(f.spot(), EDGE_SPOT)
 })
 
 test('glue: a click while pinned still opens and closes the popover', () => {
@@ -495,14 +448,13 @@ test('topBarSpot: the measured first icon gives left 679, top 28', () => {
   assert.equal(topBarSpot({ left: 729, top: 30, width: 0, height: 24 }, 28), null)
 })
 
-test('glue: with no lobby the button is pinned on the top bar and not draggable', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 }, topBar: {} })
+test('glue: with no lobby the button is pinned on the top bar and a drag does not move it', () => {
+  const f = fakeClient({ topBar: {} })
   assert.deepEqual(f.spot(), TOP_SPOT)
   f.fire(f.button, 'mousedown', { button: 0, clientX: 10, clientY: 10, preventDefault() {}, stopPropagation() {} })
   f.fire(f.doc, 'mousemove', { clientX: 300, clientY: 300 })
   f.fire(f.doc, 'mouseup', { clientX: 300, clientY: 300 })
   assert.deepEqual(f.spot(), TOP_SPOT)
-  assert.deepEqual(f.store.get(BUTTON_POSITION_KEY), { left: 100, top: 5 })
 })
 
 test('glue: the top bar uses the item rect when it has no icon wrapper', () => {
@@ -519,7 +471,7 @@ test('glue: on the top bar the button is flat like its icons; in a lobby it is t
   assert.equal(f.button.classWrites, writes)
   assert.equal(fakeClient({ invite: {}, topBar: {} }).button.classes.has(FLAT_CLASS), false)
   assert.equal(fakeClient({ normal: {} }).button.classes.has(FLAT_CLASS), false)
-  assert.equal(fakeClient({ saved: { left: 100, top: 5 } }).button.classes.has(FLAT_CLASS), false)
+  assert.equal(fakeClient({ invite: {} }).button.classes.has(FLAT_CLASS), false)
 })
 
 test('settings CSS: the flat look drops the disc and fills the gear with the top bar colour', () => {
@@ -535,12 +487,10 @@ test('glue: lobby anchors beat the top bar', () => {
   assert.deepEqual(fakeClient({ normal: {}, topBar: {} }).spot(), NORMAL_SPOT)
 })
 
-test('glue: a hidden or covered top bar falls back to the saved spot or the edge', () => {
-  const covered = fakeClient({ saved: { left: 100, top: 5 }, topBar: { hit: 'client' } })
-  assert.deepEqual(covered.spot(), { left: 100, top: 5 })
-  assert.deepEqual(fakeClient({ topBar: { hit: 'client' } }).spot(), EDGE_SPOT)
+test('glue: a hidden or covered top bar hides the gear', () => {
+  assert.equal(fakeClient({ topBar: { hit: 'client' } }).hidden(), true)
   const empty = fakeClient({ topBar: { rect: { left: 729, top: 30, width: 0, height: 0 } } })
-  assert.deepEqual(empty.spot(), EDGE_SPOT)
+  assert.equal(empty.hidden(), true)
 })
 
 test('glue: onPlace hears the gear spot and which anchor it is pinned at', () => {
@@ -557,7 +507,8 @@ test('glue: onPlace hears the gear spot and which anchor it is pinned at', () =>
   assert.equal(places.at(-1).anchor, 'topBar')
   f.bar.present = false
   f.tick()
-  assert.deepEqual(places.at(-1), { left: 0, top: 344, size: 32, anchor: null })
+  assert.equal(places.at(-1), null)
+  assert.equal(f.hidden(), true)
   const count = places.length
   f.tick()
   assert.equal(places.length, count + 1, 'every layout reports')
@@ -641,7 +592,7 @@ test('glue: the language select change is stored and relabels the open popover',
 })
 
 test('settings CSS: the popover and its select use the client body font and a flat gold select', () => {
-  const f = fakeClient({ saved: { left: 100, top: 5 } })
+  const f = fakeClient({ invite: {} })
   const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
   const font = 'var(--font-body, "LoL Body", sans-serif)'
   assert.ok(css.includes(`#${POPOVER_ID}{position:fixed;z-index:99999;min-width:170px;padding:8px 10px;box-sizing:border-box;\n  font-family:${font};`))

@@ -10,7 +10,6 @@ import { LANGUAGE_CHOICES } from './settings.js'
 
 export const BUTTON_ID = 'room-shuffle-settings'
 export const POPOVER_ID = 'room-shuffle-settings-pop'
-export const BUTTON_POSITION_KEY = 'room-shuffle/settings-button'
 // 32 px with a 20 px gear: at the client's 150 % scale the gear lands on whole pixels
 // and sits centred (28/18 put it half a pixel up-left).
 const BUTTON_SIZE = 32
@@ -27,7 +26,6 @@ export const BUTTON_SVG =
   'L13.96 20.17L13.46 22.90L10.54 22.90L10.04 20.17L7.61 19.16L5.33 20.74L3.26 18.67L4.84 16.39' +
   'L3.83 13.96L1.10 13.46L1.10 10.54L3.83 10.04L4.84 7.61L3.26 5.33L5.33 3.26L7.61 4.84Z' +
   'M15.4 12a3.4 3.4 0 1 0 -6.8 0a3.4 3.4 0 1 0 6.8 0Z"/></svg>'
-const DRAG_THRESHOLD = 4
 const POLL_MS = 500
 // Anchors the button can be pinned to, in order: the first one really shown wins.
 // spot(rect, size) turns the measured rect into the button's { left, top }.
@@ -68,18 +66,6 @@ export const SETTING_ITEMS = [
 export const POPOVER_FONT = 'var(--font-body, "LoL Body", sans-serif)'
 // Language names are always written in their own language.
 const LANGUAGE_NAMES = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文' }
-
-// Default spot: left edge, mid-height.
-export function fallbackSpot(view, size) {
-  return { left: 0, top: Math.round(view.height / 2 - size / 2) }
-}
-
-// Decide where the button goes: a dragged spot (clamped to the view) wins, else
-// the default edge spot.
-export function chooseSpot({ saved, view, size }) {
-  if (saved) return clampPosition(saved, view, { width: size, height: 0 })
-  return fallbackSpot(view, size)
-}
 
 // Pinned spot: just left of an anchor row (gap apart), vertically centred on it. Null when the rect is missing or empty.
 export function inviteSpot(rect, size, gap = 16) {
@@ -189,18 +175,9 @@ function rectOf(el) {
   return el && el.getBoundingClientRect ? el.getBoundingClientRect() : null
 }
 
-function readSavedSpot(win) {
-  try {
-    const value = win.DataStore && win.DataStore.get(BUTTON_POSITION_KEY)
-    if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) return value
-  } catch (e) {
-    console.warn('[room-shuffle] settings button position read failed', e)
-  }
-  return null
-}
-
 // onPlace({ left, top, size, anchor }) hears where the gear sits after every layout
-// (anchor: 'invite' | 'normal' | 'topBar', or null when it is not pinned).
+// (anchor: 'invite' | 'normal' | 'topBar'). When no anchor is shown (for example on
+// the game loading screen) the gear is hidden and onPlace(null) is called.
 export function startSettingsButton({ settings, doc, win, version, getUpdate, onPlace }) {
   try {
     const style = doc.createElement('style')
@@ -215,11 +192,9 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     doc.body.appendChild(button)
 
     let pop = null
-    let saved = readSavedSpot(win)
     let pollTimer = null
-    let drag = null
-    // True while the button sits at the INVITE spot of a custom lobby: no dragging.
-    let pinned = false
+    let pressed = false
+    let hidden = false
     // The spot last written to the button; an unchanged spot is not written again.
     let placed = null
 
@@ -232,7 +207,11 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       button.style.top = p.top + 'px'
       return true
     }
-    const currentSpot = () => (placed ? { left: placed.left, top: placed.top } : { left: 0, top: 0 })
+    const setHidden = value => {
+      if (hidden === value) return
+      hidden = value
+      button.style.display = value ? 'none' : ''
+    }
 
     const closePop = () => {
       if (pop) pop.remove()
@@ -307,18 +286,24 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       }
     }
     // Re-attaches what the client swapped out and places the button at the
-    // invite, saved or default spot, clamped to the view; returns whether it moved.
+    // anchor's spot, clamped to the view (hidden with no anchor); returns whether it moved.
     const layout = () => {
       keepAttached()
       const anchor = measureAnchor(doc, win)
       const invite = anchor ? anchor.spot(anchor.rect, BUTTON_SIZE) : null
-      pinned = invite !== null
-      const flat = !!(invite && anchor.look === FLAT_CLASS)
-      if (button.classList.contains(FLAT_CLASS) !== flat) button.classList.toggle(FLAT_CLASS, flat)
-      const moved = place(invite || chooseSpot({ saved, view: view(), size: BUTTON_SIZE }))
+      let moved = false
+      if (invite) {
+        setHidden(false)
+        const flat = anchor.look === FLAT_CLASS
+        if (button.classList.contains(FLAT_CLASS) !== flat) button.classList.toggle(FLAT_CLASS, flat)
+        moved = place(invite)
+      } else {
+        setHidden(true)
+        closePop()
+      }
       if (onPlace) {
         try {
-          onPlace({ left: placed.left, top: placed.top, size: BUTTON_SIZE, anchor: invite ? anchor.name : null })
+          onPlace(invite ? { left: placed.left, top: placed.top, size: BUTTON_SIZE, anchor: anchor.name } : null)
         } catch (e) {
           console.warn('[room-shuffle] place listener failed', e)
         }
@@ -335,10 +320,9 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       }
     }
     // Every POLL_MS: keep our elements attached and the spot inside the view
-    // (the client swaps elements for copies). A drag in progress owns the button, so its tick is skipped.
+    // (the client swaps elements for copies).
     const pollTick = () => {
       try {
-        if (drag) return
         if (layout()) positionPop()
       } catch (e) {
         console.warn('[room-shuffle] settings button layout failed', e)
@@ -348,49 +332,18 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     button.addEventListener('mousedown', event => {
       try {
         if (event.button !== 0) return
-        const rect = rectOf(button) || { left: 0, top: 0 }
-        drag = {
-          x: event.clientX,
-          y: event.clientY,
-          dx: event.clientX - rect.left,
-          dy: event.clientY - rect.top,
-          moved: false
-        }
+        pressed = true
         event.preventDefault()
       } catch (e) {
         console.warn('[room-shuffle] settings button press failed', e)
       }
     })
-    win.addEventListener('mousemove', event => {
-      if (!drag) return
-      try {
-        if (!(event.buttons & 1)) {
-          drag = null
-          return
-        }
-        if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= DRAG_THRESHOLD) return
-        drag.moved = true
-        if (pinned) return
-        place({ left: event.clientX - drag.dx, top: event.clientY - drag.dy })
-        positionPop()
-      } catch (e) {
-        console.warn('[room-shuffle] settings button drag failed', e)
-      }
-    })
     win.addEventListener('mouseup', () => {
-      if (!drag) return
-      const { moved } = drag
-      drag = null
+      if (!pressed) return
+      pressed = false
       try {
-        if (moved) {
-          if (pinned) return
-          saved = currentSpot()
-          if (win.DataStore) win.DataStore.set(BUTTON_POSITION_KEY, saved)
-        } else if (pop) {
-          closePop()
-        } else {
-          openPop()
-        }
+        if (pop) closePop()
+        else openPop()
       } catch (e) {
         console.warn('[room-shuffle] settings button release failed', e)
       }
