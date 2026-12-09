@@ -509,6 +509,14 @@ test('glue: the client locale is read once at load', async () => {
   assert.equal(g.localeRequests.length, 1)
 })
 
+test('glue: the old-copy style is injected at load and no old-copy toast shows without an old copy', async () => {
+  const g = await startGlue()
+  const style = g.doc.head.children.find(c => c.id === 'lobby-buddy-legacy-style')
+  assert.ok(style, 'the style is injected')
+  assert.equal(style.textContent, '[id^="room-shuffle-"]{display:none!important}')
+  assert.ok(!g.toasts.some(([, message]) => /room-shuffle copy/.test(message)))
+})
+
 
 // --- reattach: the client swaps our elements for dead copies of themselves.
 

@@ -17,6 +17,7 @@ import { badgeView, startLobbyBadges } from './lobby-badges.js'
 import { createChampionStyles } from './champion-style.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startDragGuard } from './window-drag.js'
+import { startLegacyGuard } from './legacy-guard.js'
 import { checkForUpdate } from './update-check.js'
 import { t, pickLanguage, setLanguage, resolveLanguage, onLanguageChange } from './i18n.js'
 
@@ -1252,6 +1253,11 @@ export function load() {
       })
     } catch (e) {
       console.warn('[lobby-buddy] drag guard failed', e)
+    }
+    try {
+      startLegacyGuard({ doc: document, win: window, onOldCopy: () => toastWarning(t('toastOldCopy')) })
+    } catch (e) {
+      console.warn('[lobby-buddy] old copy guard failed', e)
     }
     render()
   } catch (e) {
