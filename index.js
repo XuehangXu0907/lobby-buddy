@@ -602,7 +602,8 @@ export function slotMarksFor(res, plan, r, nameOf) {
   return split ? slotMarks(splitNames(split, r, nameOf), r, nameOf) : null
 }
 
-// What the preview box shows: the two candidate teams with their averages and
+// What the preview box shows: the two candidate teams, each { label, avg,
+// avgTone, players: [{ name, text, tone }] } (avg null while a rating is missing), with their averages and
 // ratings, and a note when past custom games were taken into account. Names
 // keep the #tag only when two people in the lobby share a game name.
 export function buildPreviewView(split, ratingInfo, nameOf, roster, historyCount) {
@@ -616,7 +617,9 @@ export function buildPreviewView(split, ratingInfo, nameOf, roster, historyCount
   const team = (key, ids) => {
     const avg = teamAverageOf(ids, ratingInfo)
     return {
-      header: t(key) + (avg !== null ? ' \u00b7 ' + t('previewAvg', { n: avg }) : ''),
+      label: t(key),
+      avg: avg === null ? null : String(avg),
+      avgTone: avg === null ? null : avg >= 60 ? 'high' : avg >= 45 ? 'mid' : 'low',
       players: ids.map(id => {
         const view = badgeView(ratingInfo(id), { bare: true })
         return { name: label(id), text: view.text, tone: view.tone }

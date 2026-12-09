@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { startShufflePreview, buildPreviewHtml, PREVIEW_CONFIRM_ID, PREVIEW_ID, PREVIEW_STYLE_ID, PREVIEW_CLOSE_ID, PREVIEW_GAP } from './shuffle-preview.js'
+import { startShufflePreview, buildPreviewHtml, PREVIEW_CONFIRM_ID, PREVIEW_ID, PREVIEW_STYLE_ID, PREVIEW_CLOSE_ID, PREVIEW_GAP, TEAM_COLORS } from './shuffle-preview.js'
 import { reattach } from './index.js'
 
 function node(tag) {
@@ -73,28 +73,84 @@ function fixture() {
   const confirms = []
   const api = startShufflePreview({ doc, reattach, onClose: () => closes.push(1), onConfirm: () => confirms.push(1) })
   const root = body.children.find(c => c.id === PREVIEW_ID)
-  return { api, doc, head, body, root, content: root.children[0], x: root.children[1], confirm: root.children[2], confirms, closes }
+  const foot = root.children[2]
+  return { api, doc, head, body, root, content: root.children[0], x: root.children[1], foot, note: foot.children[0], confirm: foot.children[1], confirms, closes }
 }
 
 const VIEW = {
   teams: [
-    { header: 'Team 1 · avg 52', players: [{ name: 'Ann', text: '60', tone: 'high' }, { name: 'B<b>', text: '…', tone: null }] },
-    { header: 'Team 2', players: [{ name: 'Cy', text: '40', tone: 'low' }] }
+    { label: 'Team 1', avg: '52', avgTone: 'mid', players: [{ name: 'Ann', text: '60', tone: 'high' }, { name: 'B<b>', text: '…', tone: null }] },
+    { label: 'Team 2', avg: null, avgTone: null, players: [{ name: 'Cy', text: '40', tone: 'low' }] }
   ],
   note: 'Avoided teammates from the last 2 custom games'
 }
 const gear = (anchor, left = 695, top = 104) => ({ left, top, size: 32, anchor })
 
-test('buildPreviewHtml colours the teams and ratings and escapes names', () => {
+test('buildPreviewHtml puts the teams side by side with a divider, coloured headers and escaped names', () => {
   const html = buildPreviewHtml(VIEW)
-  assert.ok(!html.includes('rs-pv-title'), 'no title line')
-  assert.ok(html.startsWith('<div class="rs-pv-team"'))
-  assert.ok(html.includes('color:#4fa3ff">Team 1 · avg 52'))
-  assert.ok(html.includes('color:#e84057">Team 2'))
+  assert.ok(html.startsWith('<div class="rs-pv-body">'))
+  assert.deepEqual(TEAM_COLORS, ['#0ac8b9', '#e84057'])
+  const cols = html.split('<div class="rs-pv-divider"></div>')
+  assert.equal(cols.length, 2)
+  assert.ok(cols[0].includes('<span class="rs-pv-team" style="color:#0ac8b9">Team 1</span>'))
+  assert.ok(cols[1].includes('<span class="rs-pv-team" style="color:#e84057">Team 2</span>'))
+  // The average: dim label, then the number in its tone; none while a rating is missing.
+  assert.ok(cols[0].includes('<span class="rs-pv-avglabel">AVG</span><span class="rs-pv-avgnum" style="color:#c8aa6e">52</span>'))
+  assert.ok(!cols[1].includes('rs-pv-avg'))
   assert.ok(html.includes('color:#0ac8b9">60') && html.includes('color:#e84057">40') && html.includes('color:#a09b8c">…'))
   assert.ok(html.includes('B&lt;b&gt;') && !html.includes('<b>'))
-  assert.ok(html.includes('Avoided teammates'))
-  assert.ok(!buildPreviewHtml({ ...VIEW, note: '' }).includes('rs-pv-note'))
+  assert.ok(!html.includes('rs-pv-note'), 'the note is not part of the columns')
+})
+
+test('buildPreviewHtml: an empty team shows one dim dash row; the AVG label follows the language', () => {
+  const html = buildPreviewHtml({ teams: [{ label: 'T', avg: null, avgTone: null, players: [] }, VIEW.teams[0]] })
+  assert.ok(html.includes('<span class="rs-pv-name">—</span><span class="rs-pv-score" style="color:#a09b8c"></span>'))
+})
+
+test('the box styles: dark gradient, gold border and accent line, two columns, footer and gold Confirm', () => {
+  const f = fixture()
+  const css = f.head.children.find(c => c.id === PREVIEW_STYLE_ID).textContent
+  for (const piece of [
+    'min-width:380px;padding:0',
+    'font-family:var(--font-body, "LoL Body", sans-serif);font-size:12px',
+    'background:linear-gradient(180deg,#0a1428 0%,#010a13 100%);border:1px solid #785a28',
+    'box-shadow:0 0 0 1px rgba(1,10,19,.9),0 8px 24px rgba(0,0,0,.7)',
+    'border-radius:0',
+    '::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;',
+    'linear-gradient(90deg,transparent,#c8aa6e,transparent)',
+    'grid-template-columns:1fr 1px 1fr',
+    '.rs-pv-divider{background:rgba(120,90,40,.5)}',
+    '.rs-pv-col{padding:12px 14px 10px',
+    'display:flex;justify-content:space-between;align-items:baseline;padding-bottom:5px;',
+    'margin-bottom:6px;border-bottom:1px solid rgba(120,90,40,.45)',
+    '.rs-pv-col:last-child .rs-pv-head{margin-right:16px}',
+    'font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px',
+    '.rs-pv-avglabel{margin-right:4px;font-size:10px;color:#5b5a56}',
+    'font-size:15px;font-weight:700',
+    'gap:12px;line-height:22px',
+    'color:#f0e6d2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px',
+    'font-size:13px;font-weight:700',
+    'justify-content:space-between;gap:12px;padding:8px 14px;',
+    'border-top:1px solid rgba(120,90,40,.45);background:rgba(1,10,19,.6)',
+    '.rs-pv-note{font-size:11px;color:#a09b8c;max-width:230px}',
+    'top:6px;right:8px',
+    'height:28px;margin:0;padding:0 18px',
+    'color:#cdbe91;background:linear-gradient(180deg,#1e2328,#141a1f);border:1px solid #c8aa6e',
+    'color:#f0e6d2;border-color:#f0e6d2;box-shadow:0 0 8px rgba(200,170,110,.35)',
+    'color:#5b5a56;border-color:#3c3c41;cursor:default'
+  ]) {
+    assert.ok(css.includes(piece), piece)
+  }
+})
+
+test('the note and the Confirm button live in the footer, the note follows the view', () => {
+  const f = fixture()
+  f.api.place(gear('invite'))
+  f.api.show(VIEW)
+  assert.equal(f.note.textContent, 'Avoided teammates from the last 2 custom games')
+  f.api.show({ ...VIEW, note: '' })
+  assert.equal(f.note.textContent, '')
+  assert.equal(f.foot.children.length, 2)
 })
 
 test('the box is hidden until shown, then sits right-aligned 6 px below the row', () => {
@@ -124,7 +180,7 @@ test('show replaces the content and writes only what changed', () => {
   f.api.place(gear('invite'))
   assert.equal(f.root.writes + f.content.writes, writes)
   f.api.show({ ...VIEW, note: 'Other' })
-  assert.ok(f.content.innerHTML.includes('Other'))
+  assert.equal(f.note.textContent, 'Other')
 })
 
 test('the x and Escape close it and tell the owner; other keys do not', () => {

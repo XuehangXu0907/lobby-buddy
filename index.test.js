@@ -470,10 +470,10 @@ async function startGlue() {
     client,
     toasts,
     row: byId(ACTIONS_ID),
-    // Confirm is the preview box's own button, after its content and the x.
+    // Confirm is the preview box's own button, in its footer after the note.
     button: name =>
       name === 'confirm'
-        ? byId(PREVIEW_ID).children[2]
+        ? byId(PREVIEW_ID).children[2].children[1]
         : glue.row.children[['shuffle', 'remind'].indexOf(name)],
     labels: () => glue.row.children.map(b => b.textContent),
     // Like a real click: a disabled button does nothing.
@@ -768,16 +768,18 @@ test('buildPreviewView lists both teams with averages, ratings and the history n
   const rated = infoFrom({ a: readyInfo(50), b: readyInfo(54), c: { state: 'loading' } })
   const split = { blue: ['a', 'b'], red: ['c'] }
   const want = {
-    en: ['Team 1 · avg 52', 'Team 2', 'Avoided teammates from the last 2 custom games'],
-    'zh-Hans': ['一队 · 均分 52', '二队', '已避开最近 2 把自定义的队友'],
-    'zh-Hant': ['一隊 · 均分 52', '二隊', '已避開最近 2 把自訂的隊友']
+    en: ['Team 1', 'Team 2', 'Avoided teammates from the last 2 custom games'],
+    'zh-Hans': ['一队', '二队', '已避开最近 2 把自定义的队友'],
+    'zh-Hant': ['一隊', '二隊', '已避開最近 2 把自訂的隊友']
   }
   try {
     for (const [lang, [blue, red, note]] of Object.entries(want)) {
       setLanguage(lang)
       const view = buildPreviewView(split, rated, id => names[id], roster, 2)
       assert.equal(view.title, undefined, lang)
-      assert.deepEqual(view.teams.map(x => x.header), [blue, red], lang)
+      assert.deepEqual(view.teams.map(x => x.label), [blue, red], lang)
+      assert.equal(view.teams[0].header, undefined)
+      assert.deepEqual(view.teams.map(x => [x.avg, x.avgTone]), [['52', 'mid'], [null, null]], lang)
       assert.equal(view.note, note, lang)
       assert.deepEqual(view.teams[0].players.map(p => [p.name, p.text, p.tone]), [['Ann', '50', 'mid'], ['Bob', '54', 'mid']])
       assert.deepEqual(view.teams[1].players.map(p => [p.name, p.text, p.tone]), [['Cy', '…', null]])
@@ -886,7 +888,8 @@ test('glue: shuffle opens the preview under the row without touching the result'
   assert.equal(boxOf(g).style.top, '142px')
   const html = boxHtml(g)
   assert.ok(!html.includes('随机结果'), 'no title line')
-  assert.ok(html.startsWith('<div class="rs-pv-team"'))
+  assert.ok(html.startsWith('<div class="rs-pv-body"'))
+  assert.equal((html.match(/class="rs-pv-col"/g) || []).length, 2, 'two columns side by side')
   assert.ok(html.includes('一队') && html.includes('二队'))
   assert.ok(html.includes('Me#NA1') && html.includes('Bob'))
   assert.equal(g.button('confirm').disabled, false)
