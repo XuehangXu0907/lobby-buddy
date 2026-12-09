@@ -43,7 +43,7 @@ test('buildSettingsHtml lists five checkboxes in order with labels', () => {
   const html = buildSettingsHtml(values, '1.2.0')
   const keys = [...html.matchAll(/<input type="checkbox" data-key="(\w+)"/g)].map(m => m[1])
   assert.deepEqual(keys, ['balance', 'autoSwitch', 'autoAccept', 'declineAfterAccept', 'benchNoCooldown'])
-  const labels = ['按评分配平', '自动换边', '自动接受对局', '接受后还能拒绝', '大乱斗秒换英雄']
+  const labels = ['按评分平衡两队', '自动换边', '自动接受对局', '接受后还能拒绝', '大乱斗秒换英雄']
   let at = -1
   for (const label of labels) {
     const i = html.indexOf(label)
@@ -592,8 +592,8 @@ test('buildSettingsHtml adds an escaped update link to the version line', () => 
 test('buildSettingsHtml shows the language select with the stored value selected, in each UI language', () => {
   const want = {
     en: ['Language', 'Auto (client)'],
-    'zh-Hans': ['语言', '跟随客户端'],
-    'zh-Hant': ['語言', '跟隨客戶端']
+    'zh-Hans': ['Language', '跟随客户端'],
+    'zh-Hant': ['Language', '跟隨客戶端']
   }
   try {
     for (const [lang, [label, auto]] of Object.entries(want)) {

@@ -1051,11 +1051,11 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
     assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Room shuffle settings')
     choose('zh-Hant')
     assert.deepEqual(labels(), ['隨機分隊', '提醒換邊'])
-    assert.ok(pop.innerHTML.includes('<span>語言</span>'))
+    assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     choose('auto')
     assert.deepEqual(labels(), ['随机分队', '提醒换边'])
     assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
-    assert.ok(pop.innerHTML.includes('<span>语言</span>'))
+    assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.equal(g.win.DataStore.get('room-shuffle/settings').language, 'auto')
   } finally {
     choose('auto')
