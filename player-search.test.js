@@ -22,6 +22,17 @@ setLanguage('en')
 
 // --- parseRiotId
 
+test('parseRiotId turns no-break, fixed-width and ideographic spaces into one plain space', () => {
+  assert.deepEqual(parseRiotId('Foo Bar#NA1'), { gameName: 'Foo Bar', tagLine: 'NA1' })
+  assert.deepEqual(parseRiotId('Foo　　Bar#NA1'), { gameName: 'Foo Bar', tagLine: 'NA1' })
+  assert.deepEqual(parseRiotId(' Foo   Bar  # NA1　'), { gameName: 'Foo Bar', tagLine: 'NA1' })
+  for (let code = 0x2000; code <= 0x200a; code++) {
+    assert.deepEqual(parseRiotId(`A${String.fromCharCode(code)}B#X`), { gameName: 'A B', tagLine: 'X' })
+  }
+  assert.deepEqual(parseRiotId('Foo   Bar#NA1'), { gameName: 'Foo Bar', tagLine: 'NA1' })
+  assert.equal(parseRiotId(' #NA1'), null)
+})
+
 test('parseRiotId reads Name#TAG, with spaces and the fullwidth hash', () => {
   assert.deepEqual(parseRiotId('Faker#KR1'), { gameName: 'Faker', tagLine: 'KR1' })
   assert.deepEqual(parseRiotId('  My Name  #  EUW  '), { gameName: 'My Name', tagLine: 'EUW' })

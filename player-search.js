@@ -35,15 +35,19 @@ const LINE = 'rgba(120,90,40,.45)'
 // Zero-width and bidirectional marks, and the byte order mark.
 const INVISIBLE = /[​-‏‪-‮⁠-⁩﻿]/g
 
+// No-break, en/em/thin and other fixed-width spaces, narrow and medium mathematical spaces, ideographic space.
+const ODD_SPACES = /[  -   　]/g
+
 // { gameName, tagLine } from pasted text, or null when it is not Name#TAG.
 export function parseRiotId(text) {
   const clean = String(text == null ? '' : text)
     .replace(INVISIBLE, '')
     .replace(/＃/g, '#')
+    .replace(ODD_SPACES, ' ')
     .trim()
   const at = clean.lastIndexOf('#')
   if (at < 0) return null
-  const gameName = clean.slice(0, at).trim()
+  const gameName = clean.slice(0, at).replace(/ {2,}/g, ' ').trim()
   const tagLine = clean.slice(at + 1).trim()
   return gameName && tagLine ? { gameName, tagLine } : null
 }
