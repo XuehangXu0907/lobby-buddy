@@ -133,7 +133,7 @@ test('the box styles: dark gradient, gold border and accent line, two columns, f
     'justify-content:space-between;gap:12px;padding:8px 14px;',
     'border-top:1px solid rgba(120,90,40,.45);background:rgba(1,10,19,.6)',
     '.rs-pv-note{font-size:11px;color:#a09b8c;max-width:230px}',
-    'top:6px;right:8px',
+    'top:2px;right:4px;width:22px;height:22px',
     'height:28px;margin:0;padding:0 18px',
     'color:#cdbe91;background:linear-gradient(180deg,#1e2328,#141a1f);border:1px solid #c8aa6e',
     'color:#f0e6d2;border-color:#f0e6d2;box-shadow:0 0 8px rgba(200,170,110,.35)',

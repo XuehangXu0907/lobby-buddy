@@ -42,7 +42,7 @@ const PREVIEW_CSS = `
 #${PREVIEW_ID} .rs-pv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;
   border-top:1px solid ${LINE};background:rgba(1,10,19,.6)}
 #${PREVIEW_ID} .rs-pv-note{font-size:11px;color:#a09b8c;max-width:230px}
-#${PREVIEW_CLOSE_ID}{position:absolute;top:6px;right:8px;width:14px;height:14px;margin:0;padding:0;line-height:14px;
+#${PREVIEW_CLOSE_ID}{position:absolute;top:2px;right:4px;width:22px;height:22px;margin:0;padding:0;line-height:22px;text-align:center;
   font-family:${BUTTON_FONT};font-size:14px;color:#a09b8c;background:transparent;border:0;cursor:pointer;outline:none}
 #${PREVIEW_CLOSE_ID}:hover{color:#f0e6d2}
 #${PREVIEW_CONFIRM_ID}{flex:none;height:28px;margin:0;padding:0 18px;box-sizing:border-box;white-space:nowrap;
