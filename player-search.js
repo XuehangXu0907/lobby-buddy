@@ -138,8 +138,9 @@ export function buildSearchView(search, { info, typeOf, inLobby = false, invited
   const found = Boolean(search) && search.phase === 'found' && Boolean(search.player)
   let invite = { label: t('invite'), disabled: true, show: found }
   if (found) {
-    if (invited) invite = { label: t('findInvited'), disabled: true, show: true }
-    else if (inLobby) invite = { label: t('findInLobby'), disabled: true, show: true }
+    // A member of the lobby outranks a pending invite (they accepted).
+    if (inLobby) invite = { label: t('findInLobby'), disabled: true, show: true }
+    else if (invited) invite = { label: t('findInvited'), disabled: true, show: true }
     else invite = { label: t('invite'), disabled: Boolean(inviting), show: true }
   }
   return { html: buildSearchHtml(search, { info, typeOf }), invite }

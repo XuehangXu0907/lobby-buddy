@@ -316,7 +316,11 @@ let searchPopup = null
 let searchSeq = 0
 let searchLobbyKey = null
 let lobbyMembers = new Set()
-const invitedPuuids = new Set()
+// puuid -> when this session sent (or started sending) an invite; see isInvited.
+const invitedAt = new Map()
+// How long the button says Invited before it offers Invite again (a declined or expired invite can be resent).
+export const INVITED_MS = 15000
+let invitedTimer = null
 let inviting = false
 let shuffling = false
 // Custom games read from the client, and the splits this plugin sent (newest last).
@@ -461,10 +465,16 @@ export function lobbyPuuids(lobby) {
   return out
 }
 
+// Whether an invite to puuid was recorded less than ttl ms ago.
+export function isInvited(invited, puuid, now, ttl = INVITED_MS) {
+  const at = invited.get(puuid)
+  return at !== undefined && now - at < ttl
+}
+
 function clearSearch() {
   searchSeq += 1
   search = IDLE_SEARCH
-  invitedPuuids.clear()
+  invitedAt.clear()
   inviting = false
   if (searchPopup) searchPopup.reset()
 }
@@ -477,7 +487,7 @@ function renderSearch() {
       info: player && ratings ? ratings.get(player.puuid) : undefined,
       typeOf: id => (championStyles ? championStyles.get(id) : undefined),
       inLobby: Boolean(player) && lobbyMembers.has(player.puuid),
-      invited: Boolean(player) && invitedPuuids.has(player.puuid),
+      invited: Boolean(player) && isInvited(invitedAt, player.puuid, Date.now()),
       inviting
     })
   )
@@ -535,17 +545,29 @@ async function onSearch(text) {
 
 async function doInvite() {
   const player = search.player
-  if (!player || inviting || invitedPuuids.has(player.puuid) || lobbyMembers.has(player.puuid)) return
-  const seq = searchSeq
+  if (!player || inviting || isInvited(invitedAt, player.puuid, Date.now()) || lobbyMembers.has(player.puuid)) return
+  // Recorded before the request runs: a second click or a new search cannot invite twice.
+  let stamp = Date.now()
+  invitedAt.set(player.puuid, stamp)
   inviting = true
   renderSearch()
   try {
     if (player.summonerId === undefined || player.summonerId === null) throw new Error('no summoner id')
     await invitePlayer(fetchWithTimeout(15000), player.summonerId)
-    if (seq === searchSeq) invitedPuuids.add(player.puuid)
     toastSuccess(t('toastInvited', { name: player.gameName }))
+    // The wait counts from the moment the invite went out.
+    if (invitedAt.get(player.puuid) === stamp) invitedAt.set(player.puuid, (stamp = Date.now()))
+    // The Invite button comes back when the wait is over.
+    if (invitedTimer !== null) clearTimeout(invitedTimer)
+    invitedTimer = setTimeout(() => {
+      invitedTimer = null
+      renderSearch()
+    }, INVITED_MS + 50)
+    if (invitedTimer && invitedTimer.unref) invitedTimer.unref()
   } catch (e) {
     console.warn('[room-shuffle] invite failed', e)
+    // A failed request is no invite.
+    if (invitedAt.get(player.puuid) === stamp) invitedAt.delete(player.puuid)
     toastError(t('toastInviteFailed'))
   } finally {
     inviting = false

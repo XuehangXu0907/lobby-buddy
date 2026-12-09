@@ -142,6 +142,8 @@ test('the Invite button: disabled until found, in lobby, invited, running', () =
   assert.deepEqual(buildSearchView({ phase: 'searching' }).invite, { label: 'Invite', disabled: true, show: false })
   assert.deepEqual(buildSearchView(found, {}).invite, { label: 'Invite', disabled: false, show: true })
   assert.deepEqual(buildSearchView(found, { inLobby: true }).invite, { label: 'In lobby', disabled: true, show: true })
+  assert.equal(buildSearchView(found, { inLobby: true, invited: true }).invite.label, 'In lobby', 'in lobby outranks invited')
+  assert.equal(buildSearchView(found, { invited: true }).invite.label, 'Invited')
   assert.deepEqual(buildSearchView(found, { invited: true }).invite, { label: 'Invited', disabled: true, show: true })
   assert.deepEqual(buildSearchView(found, { inviting: true }).invite, { label: 'Invite', disabled: true, show: true })
 })

@@ -33,7 +33,9 @@ import {
   reminderText,
   reminderSplit,
   createCooldown,
-  badgeIdsToLoad
+  badgeIdsToLoad,
+  isInvited,
+  INVITED_MS
 } from './index.js'
 import { setLanguage, t } from './i18n.js'
 import { parseTeamLine } from './autoswitch.js'
@@ -1098,4 +1100,13 @@ test('badgeIdsToLoad: normal Mayhem lobbies with Show ratings on only', () => {
   assert.equal(badgeIdsToLoad(members, false), null, 'Show ratings off: nothing to load')
   assert.equal(badgeIdsToLoad(null, true), null, 'not a normal Mayhem lobby')
   assert.deepEqual(badgeIdsToLoad([], true), [])
+})
+
+test('isInvited: an invite counts for 15 s, then the button offers Invite again', () => {
+  const invited = new Map([['p', 1000]])
+  assert.equal(isInvited(invited, 'p', 1000), true, 'recorded before the request returns')
+  assert.equal(isInvited(invited, 'p', 1000 + INVITED_MS - 1), true)
+  assert.equal(isInvited(invited, 'p', 1000 + INVITED_MS), false)
+  assert.equal(isInvited(invited, 'other', 1000), false)
+  assert.equal(INVITED_MS, 15000)
 })
