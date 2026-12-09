@@ -785,3 +785,8 @@ test('parseTeamLine reads numbered lines, names with digits and spaces included'
   // Lines from older versions still read.
   assert.deepEqual(parseTeamLine('【一队 均分53】Ann、Bob'), { team: 'blue', names: ['Ann', 'Bob'] })
 })
+
+test('parseTeamLine reads Korean team lines', () => {
+  assert.deepEqual(parseTeamLine('[1팀] 1. Ann 2. Bob'), { team: 'blue', names: ['Ann', 'Bob'] })
+  assert.deepEqual(parseTeamLine('[2팀] 1. 페이커'), { team: 'red', names: ['페이커'] })
+})

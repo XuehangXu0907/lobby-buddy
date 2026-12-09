@@ -8,12 +8,12 @@ import { verifyLine } from './post-code.js'
 export const ATTEMPT_GAP_MS = 1500
 
 // Team lines in every language the plugin posts, whatever the reader's language:
-// 【一队】1. a 2. b  【一隊】1. a 2. b  [Team 1] 1. a 2. b
+// 【一队】1. a 2. b  【一隊】1. a 2. b  [Team 1] 1. a 2. b  [1팀] 1. a 2. b
 // and the older forms 【一队 均分53】a、b  [Team 1 avg 53] a、b  【队伍1 平均53】
 // 【蓝队】 【藍隊】 [Blue]. Team 1 (blue) is custom team 100.
 const TEAM_LINE =
-  /^(?:【(一[队隊]|二[队隊]|蓝队|红队|藍隊|紅隊|[队隊]伍 ?[12])(?: ?(?:平均|均分)\d+)?】|\[(Blue|Red|Team [12])(?: avg \d+)?\])(.*)$/
-const BLUE_LABEL = /^(?:一[队隊]|蓝队|藍隊|Blue|[队隊]伍 ?1|Team 1)$/
+  /^(?:【(一[队隊]|二[队隊]|蓝队|红队|藍隊|紅隊|[队隊]伍 ?[12])(?: ?(?:平均|均分)\d+)?】|\[(Blue|Red|Team [12]|[12]팀)(?: avg \d+)?\])(.*)$/
+const BLUE_LABEL = /^(?:一[队隊]|蓝队|藍隊|Blue|[队隊]伍 ?1|Team 1|1팀)$/
 const CHAT_PATH = '/lol-chat/v1/conversations'
 const SUMMONER_PATH = '/lol-summoner/v1/current-summoner'
 const MOVE_PATH = '/lol-lobby/v2/lobby/team/'

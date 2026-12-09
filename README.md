@@ -13,7 +13,7 @@ A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies,
 - **Find a player before inviting.** Paste a full Riot ID (Name#TAG) to see that player's rating, KDA and play style, then invite them; it works where the client's own invite search misses players. In custom lobbies it is the **Search & invite** button, in normal Mayhem lobbies a search box sits left of the gear.
 - **Ratings in normal Mayhem lobbies** on each member's banner, with the breakdown on hover. **Show ratings** in the settings hides all of these (the shuffle preview keeps them).
 - Optional tools (off by default): auto switch to your team from the chat plan, auto accept, decline after accept, ARAM free bench swap.
-- Text follows the client language (English, Simplified Chinese, Traditional Chinese); the language can also be chosen in the settings.
+- Text follows the client language (English, Simplified Chinese, Traditional Chinese, Korean); the language can also be chosen in the settings. Team posts in any of these languages are read by everyone.
 
 ## Install
 

@@ -589,18 +589,19 @@ test('buildSettingsHtml shows the language select with the stored value selected
   const want = {
     en: ['Language', 'Auto (client)'],
     'zh-Hans': ['Language', '跟随客户端'],
-    'zh-Hant': ['Language', '跟隨客戶端']
+    'zh-Hant': ['Language', '跟隨客戶端'],
+    ko: ['Language', '자동 (클라이언트)']
   }
   try {
     for (const [lang, [label, auto]] of Object.entries(want)) {
       setLanguage(lang)
-      for (const stored of ['auto', 'en', 'zh-Hans', 'zh-Hant']) {
+      for (const stored of ['auto', 'en', 'zh-Hans', 'zh-Hant', 'ko']) {
         const html = buildSettingsHtml({ ...values, language: stored }, '1.2.0')
         assert.ok(html.indexOf('<select data-key="language">') > html.lastIndexOf('data-key="benchNoCooldown"'), lang)
         assert.ok(html.includes(`<span>${label}</span>`), lang)
         const options = [...html.matchAll(/<option value="([^"]+)"( selected)?>([^<]*)<\/option>/g)]
         assert.deepEqual(options.map(m => [m[1], m[3]]), [
-          ['auto', auto], ['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文']
+          ['auto', auto], ['en', 'English'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['ko', '한국어']
         ], lang)
         assert.deepEqual(options.filter(m => m[2]).map(m => m[1]), [stored], lang)
       }

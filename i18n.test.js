@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pickLanguage, resolveLanguage, setLanguage, getLanguage, onLanguageChange, t } from './i18n.js'
+import { pickLanguage, resolveLanguage, setLanguage, getLanguage, onLanguageChange, t, missingKeys, LANGUAGES } from './i18n.js'
 import { buildActionState, formatChatMessages } from './index.js'
 import { buildSettingsHtml } from './settings-ui.js'
 import { parseTeamLine } from './autoswitch.js'
@@ -8,7 +8,8 @@ import { parseTeamLine } from './autoswitch.js'
 test('pickLanguage maps client locales', () => {
   for (const l of ['zh_CN', 'zh_SG', 'zh_MY']) assert.equal(pickLanguage(l), 'zh-Hans', l)
   for (const l of ['zh_TW', 'zh_HK']) assert.equal(pickLanguage(l), 'zh-Hant', l)
-  for (const l of ['en_US', 'ko_KR', 'ja_JP', 'de_DE', 'pt_BR']) assert.equal(pickLanguage(l), 'en', l)
+  assert.equal(pickLanguage('ko_KR'), 'ko')
+  for (const l of ['en_US', 'ja_JP', 'de_DE', 'pt_BR']) assert.equal(pickLanguage(l), 'en', l)
 })
 
 test('pickLanguage reads browser tags and falls back to English', () => {
@@ -16,6 +17,8 @@ test('pickLanguage reads browser tags and falls back to English', () => {
   assert.equal(pickLanguage('zh-TW'), 'zh-Hant')
   assert.equal(pickLanguage('zh-Hant'), 'zh-Hant')
   assert.equal(pickLanguage('en-US'), 'en')
+  assert.equal(pickLanguage('ko-KR'), 'ko')
+  assert.equal(pickLanguage('ko'), 'ko')
   for (const l of ['', undefined, null, 'xx', 42]) assert.equal(pickLanguage(l), 'en')
 })
 
@@ -60,7 +63,8 @@ test('chat lines follow the sender language and parse in every language', () => 
   const expected = {
     en: ['[Team 1] 1. Ann 2. Bob', '[Team 2] 1. Cy'],
     'zh-Hans': ['【一队】1. Ann 2. Bob', '【二队】1. Cy'],
-    'zh-Hant': ['【一隊】1. Ann 2. Bob', '【二隊】1. Cy']
+    'zh-Hant': ['【一隊】1. Ann 2. Bob', '【二隊】1. Cy'],
+    ko: ['[1팀] 1. Ann 2. Bob', '[2팀] 1. Cy']
   }
   for (const [language, lines] of Object.entries(expected)) {
     setLanguage(language)
@@ -87,14 +91,43 @@ test('resolveLanguage: a chosen language wins, auto and unknown follow the clien
   assert.equal(resolveLanguage('zh-Hant', 'en'), 'zh-Hant')
   assert.equal(resolveLanguage('auto', 'zh-Hans'), 'zh-Hans')
   assert.equal(resolveLanguage('fr', 'zh-Hant'), 'zh-Hant')
+  assert.equal(resolveLanguage('ko', 'en'), 'ko')
+  assert.equal(resolveLanguage('auto', 'ko'), 'ko')
 })
 
 test('team average label', () => {
   const seen = {}
-  for (const l of ['en', 'zh-Hans', 'zh-Hant']) {
+  for (const l of ['en', 'zh-Hans', 'zh-Hant', 'ko']) {
     setLanguage(l)
     seen[l] = t('teamAvg')
   }
   setLanguage('en')
-  assert.deepEqual(seen, { en: 'AVG', 'zh-Hans': '均分', 'zh-Hant': '均分' })
+  assert.deepEqual(seen, { en: 'AVG', 'zh-Hans': '均分', 'zh-Hant': '均分', ko: '평균' })
+})
+
+test('Korean has its own text for every key', () => {
+  assert.deepEqual(LANGUAGES, ['en', 'zh-Hans', 'zh-Hant', 'ko'])
+  assert.deepEqual(missingKeys('ko'), [])
+  setLanguage('ko')
+  try {
+    assert.equal(t('shuffle'), '팀 섞기')
+    assert.equal(t('wrongTeam'), '잘못된 팀')
+    assert.equal(t('wrongTeamTitle', { team: t('team1') }), '1팀으로 가야 해요')
+    assert.equal(t('settingsTitle'), 'Lobby Buddy 설정')
+  } finally {
+    setLanguage('en')
+  }
+})
+
+test('the reminder line joins moves the way each language writes lists', () => {
+  setLanguage('ko')
+  try {
+    assert.equal(
+      t('reminderLine', { moves: ['Ann → 1팀', 'Bob → 2팀'].join(t('reminderSep')) }),
+      '팀을 옮겨 주세요: Ann → 1팀, Bob → 2팀'
+    )
+  } finally {
+    setLanguage('en')
+  }
+  assert.equal(t('reminderSep'), '、')
 })

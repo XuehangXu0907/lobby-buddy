@@ -208,7 +208,7 @@ export function reminderText(moves) {
   const parts = (moves || []).map(m =>
     t('reminderMove', { name: m.name, team: t(m.team === 'blue' ? 'chatTeam1' : 'chatTeam2') })
   )
-  return t('reminderLine', { moves: parts.join('、') })
+  return t('reminderLine', { moves: parts.join(t('reminderSep')) })
 }
 
 // A flag that stays on for ms after start(); onChange fires on every change.

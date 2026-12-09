@@ -70,7 +70,7 @@ export const SETTING_ITEMS = [
 // The client's body font; the popover does not inherit it.
 export const POPOVER_FONT = 'var(--font-body, "LoL Body", sans-serif)'
 // Language names are always written in their own language.
-const LANGUAGE_NAMES = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文' }
+const LANGUAGE_NAMES = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', ko: '한국어' }
 
 // Pinned spot: just left of an anchor row (gap apart), vertically centred on it. Null when the rect is missing or empty.
 export function inviteSpot(rect, size, gap = 16) {

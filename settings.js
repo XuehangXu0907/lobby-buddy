@@ -17,7 +17,7 @@ export const SETTING_DEFAULTS = {
   language: 'auto'
 }
 
-export const LANGUAGE_CHOICES = ['auto', 'en', 'zh-Hans', 'zh-Hant']
+export const LANGUAGE_CHOICES = ['auto', 'en', 'zh-Hans', 'zh-Hant', 'ko']
 
 export function createSettings(store) {
   let values = { ...SETTING_DEFAULTS }

@@ -1,8 +1,8 @@
-// User-facing text in English, Simplified Chinese and Traditional Chinese.
-// The language follows the League client's locale; English is the fallback
-// for every other locale and for any missing key.
+// User-facing text in English, Simplified Chinese, Traditional Chinese and
+// Korean. The language follows the League client's locale; English is the
+// fallback for every other locale and for any missing key.
 
-export const LANGUAGES = ['en', 'zh-Hans', 'zh-Hant']
+export const LANGUAGES = ['en', 'zh-Hans', 'zh-Hant', 'ko']
 
 const en = {
   shuffle: 'Shuffle',
@@ -29,6 +29,7 @@ const en = {
   previewDiscard: 'Discard',
   reminderLine: 'Please move: {moves}',
   reminderMove: '{name} → {team}',
+  reminderSep: '、',
   wrongTeam: 'Wrong team',
   wrongTeamTitle: 'Should be on {team}',
   team1: 'Team 1',
@@ -230,15 +231,101 @@ const zhHant = {
   chatTeam2: '二隊'
 }
 
-const TABLES = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant }
+const ko = {
+  shuffle: '팀 섞기',
+  shuffleLocked: '팀 섞기 {n}s',
+  toastShuffleLocked: '방금 팀이 올라왔어요. {n}초 뒤에 다시 섞을 수 있어요',
+  confirm: '확인',
+  remind: '이동 알림',
+  find: '검색 & 초대',
+  findPlaceholder: '이름#태그 붙여넣고 초대',
+  findHint: 'Riot ID 전체를 붙여넣으세요 (예: 이름#태그)',
+  findNeedTag: '이름#태그 전체가 필요해요',
+  findSearching: '검색 중…',
+  findNotFound: '이 Riot ID의 플레이어가 없어요',
+  findFailed: '검색 실패, 다시 시도해 주세요',
+  findGames: '최근 {n}판',
+  findLevel: 'Lv {n}',
+  invite: '초대',
+  findInLobby: '이미 방에 있음',
+  findInvited: '초대함',
+  toastInvited: '{name} 초대함',
+  toastInviteFailed: '초대 실패',
+  previewAvg: '평균 {n}',
+  previewNote: '최근 사용자 설정 게임 {n}판의 팀원은 피했어요',
+  previewDiscard: '취소',
+  reminderLine: '팀을 옮겨 주세요: {moves}',
+  reminderMove: '{name} → {team}',
+  reminderSep: ', ',
+  wrongTeam: '잘못된 팀',
+  wrongTeamTitle: '{team}으로 가야 해요',
+  team1: '1팀',
+  team2: '2팀',
+  noRating: '정보 없음',
+  noGames: '전적 없음',
+  fewGames: '판수 적음',
+  ratingGames: '{n}판',
+  ratingLabel: '점수 {n}',
+  teamAvg: '평균',
+  ratingShort: '점수',
+  kdaLabel: 'KDA',
+  kda: 'KDA {n}',
+  kdaTitle: '판당 평균 KDA {k} / {d} / {a}',
+  styleTitle: '근접 {front}% · 원거리 {ranged}% ({n}판)',
+  styleFront: '근접',
+  styleRanged: '원거리',
+  styleMixed: '혼합',
+  itemDamage: '딜량',
+  itemKp: '킬관여',
+  itemTaken: '받은 피해',
+  itemCc: 'CC',
+  itemProtect: '보호',
+  itemWin: '승패',
+  itemStructures: '포탑',
+  itemMinions: 'CS',
+  toastNoChat: '방 채팅을 찾을 수 없어요',
+  toastNoSignature: '아직 확인 코드를 만들 수 없어요. 다시 시도해 주세요',
+  toastIgnoredPost: '확인 코드가 맞지 않는 팀 메시지를 무시했어요 (직접 입력한 것 같아요)',
+  toastUpdate: 'Lobby Buddy {v} 버전이 나왔어요. lobby-buddy 폴더의 install-update.cmd를 실행하거나 GitHub에서 받으세요.',
+  toastOldCopy: '예전 room-shuffle이 아직 설치되어 있어요. Pengu Loader\\plugins의 room-shuffle 폴더를 지우거나 install-update.cmd를 실행하세요.',
+  updateAvailable: '{v} 업데이트 있음',
+  toastSendFailed: '전송 실패: {reason}',
+  toastSent: '방 채팅에 보냈어요',
+  autoMovedBlue: '자동 이동: 1팀으로 옮겼어요',
+  autoMovedRed: '자동 이동: 2팀으로 옮겼어요',
+  autoWaiting: '자동 이동: 자리가 나기를 기다리는 중',
+  autoFailed: '자동 이동: 옮기지 못했어요',
+  unknownPlayer: '알 수 없는 플레이어',
+  setShowRatings: '점수 표시',
+  setBalance: '점수로 팀 밸런스 맞추기',
+  setAutoSwitch: '자동 팀 이동',
+  setAutoAccept: '자동 수락',
+  setDeclineAfterAccept: '수락 후에도 거절 가능',
+  setBenchNoCooldown: '칼바람 벤치 즉시 교체',
+  setLanguage: 'Language',
+  langAuto: '자동 (클라이언트)',
+  settingsTitle: 'Lobby Buddy 설정',
+  chatTeam1: '1팀',
+  chatTeam2: '2팀',
+  chatLine: '[{team}] {names}'
+}
 
-// Maps a client locale (en_US, zh_TW, also a browser tag like zh-Hant) to one
-// of LANGUAGES. Anything unknown is English.
+const TABLES = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ko }
+
+// Maps a client locale (en_US, zh_TW, ko_KR, also a browser tag like zh-Hant)
+// to one of LANGUAGES. Anything unknown is English.
 export function pickLanguage(locale) {
   const text = String(locale == null ? '' : locale).trim().replace(/-/g, '_').toLowerCase()
+  if (text === 'ko' || text.startsWith('ko_')) return 'ko'
   if (!text.startsWith('zh')) return 'en'
   if (text.includes('hant') || text === 'zh_tw' || text === 'zh_hk') return 'zh-Hant'
   return 'zh-Hans'
+}
+
+// The English keys a language has no text of its own for (they show in English).
+export function missingKeys(language) {
+  const table = TABLES[language] || {}
+  return Object.keys(en).filter(key => !(key in table))
 }
 
 // The language to show for a stored choice: 'auto' (or anything unknown) is the client's.
