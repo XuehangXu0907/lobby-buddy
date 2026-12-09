@@ -181,10 +181,23 @@ test('playerRating totals kills, deaths, assists and counts champions over the s
   assert.deepEqual(result.champions, { 11: 2, 22: 1 })
 })
 
+test('playerRating counts games and wins per champion, newest game index as last', () => {
+  const games = [
+    game({ created: 3, win: true, players: { 0: { championId: 11 } } }),
+    game({ created: 2, win: false, players: { 0: { championId: 22 } } }),
+    game({ created: 1, win: true, players: { 0: { championId: 11 } } })
+  ]
+  assert.deepEqual(playerRating(games, 'p0').championStats, {
+    11: { games: 2, wins: 2, last: 0 },
+    22: { games: 1, wins: 0, last: 1 }
+  })
+})
+
 test('playerRating without games has empty kda and champions', () => {
   const result = playerRating([], 'p0')
   assert.deepEqual(result.kda, { kills: 0, deaths: 0, assists: 0, games: 0 })
   assert.deepEqual(result.champions, {})
+  assert.deepEqual(result.championStats, {})
 })
 
 test('kdaRatio: (kills + assists) / max(1, deaths), null without games', () => {

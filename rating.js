@@ -105,13 +105,19 @@ export function playerRating(games, puuid) {
   const scored = played.map(entry => entry.scored)
   const kda = { kills: 0, deaths: 0, assists: 0, games: played.length }
   const champions = {}
-  for (const { game } of played) {
+  // Per champion: { games, wins, last }; last is the index of the newest game
+  // on it (0 = the newest game), for ties in the lobby's champion icons.
+  const championStats = {}
+  played.forEach(({ game }, index) => {
     const me = game.participants.find(p => p.puuid === puuid)
     for (const key of ['kills', 'deaths', 'assists']) if (finite(me[key])) kda[key] += me[key]
     if (me.championId !== undefined && me.championId !== null) {
       champions[me.championId] = (champions[me.championId] || 0) + 1
+      const stats = championStats[me.championId] || (championStats[me.championId] = { games: 0, wins: 0, last: index })
+      stats.games += 1
+      if (me.win === true) stats.wins += 1
     }
-  }
+  })
   const count = scored.length
   const weights = scored.map((_, i) => 0.5 ** (i / HALF_LIFE_GAMES))
   const total = sum(weights)
@@ -124,6 +130,7 @@ export function playerRating(games, puuid) {
     items,
     kda,
     champions,
+    championStats,
     mark: count === 0 ? 'none' : count < MIN_GAMES ? 'few' : null
   }
 }

@@ -15,6 +15,7 @@ export const CARD_STYLE_ID = 'lobby-buddy-rating-card-style'
 export const CARD_POLL_MS = 500
 const CARD_KEY = '__lobbyBuddyCard'
 const CARD_WIDTH = 264
+const CHAMPION_CARD_WIDTH = 176
 const MARGIN = 8
 const GAP = 6
 
@@ -89,7 +90,7 @@ export function placeCard(host, size, viewport) {
   return { left: Math.round(left), top: Math.round(Math.max(MARGIN, top)) }
 }
 
-// Gives el a card (a cardView) to show on hover; null removes it.
+// Gives el a card (a cardView or a champion card) to show on hover; null removes it.
 export function setCard(el, view) {
   el[CARD_KEY] = view || null
 }
@@ -128,11 +129,17 @@ const CARD_CSS =
   'border-top:1px solid #1e2328}' +
   `#${CARD_ID} .lbc-kv{display:flex;justify-content:space-between;column-gap:8px}` +
   `#${CARD_ID} .lbc-strong{color:#f0e6d2}` +
-  `#${CARD_ID} .lbc-split{display:flex;height:4px;background:#1e2328}`
+  `#${CARD_ID} .lbc-split{display:flex;height:4px;background:#1e2328}` +
+  `#${CARD_ID} .lbc-title{font-family:${DISPLAY_FONT};font-size:14px;font-weight:700;color:#f0e6d2}` +
+  `#${CARD_ID} .lbc-rows{display:flex;flex-direction:column;row-gap:5px}`
+
+// The card's width for a view: a champion card (see champion-picks.js) is narrower.
+export const cardWidth = view => (view && view.kind === 'champion' ? CHAMPION_CARD_WIDTH : CARD_WIDTH)
 
 // Fills card (an element) with view, replacing what it held.
 export function renderCard(doc, card, view) {
   while (card.firstChild) card.removeChild(card.firstChild)
+  card.style.width = cardWidth(view) + 'px'
   const el = (parent, className, text) => {
     const node = doc.createElement('div')
     if (className) node.className = className
@@ -147,6 +154,18 @@ export function renderCard(doc, card, view) {
     if (color) node.style.color = color
     parent.appendChild(node)
     return node
+  }
+  if (view.kind === 'champion') {
+    const head = el(card, 'lbc-head')
+    span(head, 'lbc-title', view.title)
+    if (view.sub) span(head, 'lbc-sub', view.sub)
+    const rows = el(card, 'lbc-rows')
+    for (const row of view.rows) {
+      const line = el(rows, 'lbc-kv')
+      span(line, '', row.label)
+      span(line, 'lbc-strong', row.value, row.tone ? TONE_COLORS[row.tone] : undefined)
+    }
+    return
   }
   const head = el(card, 'lbc-head')
   const main = el(head, '')
@@ -227,7 +246,7 @@ export function startRatingCard({ doc, win }) {
     card.style.display = 'block'
     const rect = el.getBoundingClientRect()
     const height = card.offsetHeight || 0
-    const at = placeCard(rect, { width: CARD_WIDTH, height }, { width: win.innerWidth, height: win.innerHeight })
+    const at = placeCard(rect, { width: cardWidth(view), height }, { width: win.innerWidth, height: win.innerHeight })
     card.style.left = at.left + 'px'
     card.style.top = at.top + 'px'
     host = el

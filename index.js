@@ -15,6 +15,7 @@ import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
 import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearchView, SEARCH_ID, SEARCH_INLINE_ID } from './player-search.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
 import { createChampionStyles } from './champion-style.js'
+import { createChampionNames } from './champion-picks.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startRatingCard } from './rating-card.js'
 import { startDragGuard } from './window-drag.js'
@@ -653,6 +654,8 @@ function loadBadgeRatings() {
   const key = [...ids].sort().join(',')
   if (key === badgeKey) return
   badgeKey = key
+  // The champion icons' cards name the champion; the list is read once.
+  if (championNames) championNames.load().then(ok => ok && onRatingsChanged())
   // Ratings that were already loaded raise no change: read their types too.
   ratings
     .load(ids, () => {
@@ -810,6 +813,7 @@ let marksView = null
 // Normal ARAM Mayhem lobby banners: the members, their ratings key, the glue.
 let badgeMembers = null
 let championStyles = null
+let championNames = null
 let badgeKey = null
 let badges = null
 
@@ -1136,6 +1140,7 @@ export function load() {
     applyLanguage()
     ratings = createRatings({ fetchFn: fetchWithTimeout(15000) })
     championStyles = createChampionStyles({ fetchFn: fetchWithTimeout(15000), store: window.DataStore })
+    championNames = createChampionNames({ fetchFn: fetchWithTimeout(15000) })
     autoSwitch = createAutoSwitch({
       fetchFn: fetchWithTimeout(15000),
       onPlan: plan => {
@@ -1177,7 +1182,8 @@ export function load() {
         win: window,
         getMembers: () => (ratingsShown(settings) ? badgeMembers : null),
         getInfo: id => (ratings ? ratings.get(id) : undefined),
-        getType: id => (championStyles ? championStyles.get(id) : undefined)
+        getType: id => (championStyles ? championStyles.get(id) : undefined),
+        getName: id => (championNames ? championNames.get(id) : undefined)
       })
     } catch (e) {
       console.warn('[lobby-buddy] lobby badges start failed', e)

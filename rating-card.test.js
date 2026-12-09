@@ -9,6 +9,7 @@ import {
   cardSignature,
   startRatingCard,
   toneOf,
+  cardWidth,
   CARD_ID,
   CARD_STYLE_ID
 } from './rating-card.js'
@@ -211,6 +212,31 @@ test('renderCard: header, a bar per item with the average mark, then the footer'
   renderCard(doc, card, cardView(ready({ items: {} }), () => undefined))
   assert.deepEqual(card.children.length, 2)
   setLanguage('en')
+})
+
+test('renderCard: a champion card is narrower, with its name and toned rows', () => {
+  const { doc } = fakePage()
+  const card = node('div')
+  const view = {
+    kind: 'champion',
+    title: 'Jayce',
+    sub: 'Last 50 games',
+    rows: [
+      { label: 'Games', value: '4', tone: null },
+      { label: 'Win rate', value: '25%', tone: 'low' }
+    ]
+  }
+  renderCard(doc, card, view)
+  const [head, rows] = card.children
+  assert.deepEqual(texts(head), ['Jayce', 'Last 50 games'])
+  assert.equal(head.children[0].className, 'lbc-title')
+  assert.deepEqual(texts(rows), ['Games', '4', 'Win rate', '25%'])
+  assert.equal(rows.children[1].children[1].style.color, '#e84057')
+  assert.equal(card.style.width, cardWidth(view) + 'px')
+  assert.ok(cardWidth(view) < cardWidth(cardView(ready(), typeOf)))
+  // The rating card after it gets its own width back.
+  renderCard(doc, card, cardView(ready(), typeOf))
+  assert.equal(card.style.width, '264px')
 })
 
 test('glue: hovering a marked element shows its card in place; leaving or pressing hides it', () => {

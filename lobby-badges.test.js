@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { badgeView, startLobbyBadges, BADGE_CLASS } from './lobby-badges.js'
+import { badgeView, startLobbyBadges, BADGE_CLASS, PICKS_CLASS, PICKS_WIDTH, PICKS_EDGE, picksTransform, SCORE_OFFSET, PICKS_OFFSET } from './lobby-badges.js'
 import { cardOf } from './rating-card.js'
 import { readBadgeMembers } from './index.js'
 import { setLanguage } from './i18n.js'
@@ -130,13 +130,16 @@ function fakeClient() {
     querySelectorAll: sel => root.querySelectorAll(sel),
     querySelector: sel => root.querySelector(sel)
   }
+  // The client's banner element inside its own holder; our elements go in the holder.
   const banner = (attrs) => {
+    const host = node('div', ['lobby-banner'])
     const b = node('lol-regalia-parties-v2-element')
     Object.assign(b.attrs, attrs)
     const c = node('div', ['player-identity-container'])
     b.appendChild(c)
-    body.appendChild(b)
-    return { b, c }
+    host.appendChild(b)
+    body.appendChild(host)
+    return { b, c, host }
   }
   const win = { setInterval: () => 1, clearInterval: () => {} }
   return { doc, body, banner, win }
@@ -160,15 +163,16 @@ test('glue: one badge per mapped banner, puuid first then summoner-id', () => {
     getMembers: () => [{ puuid: 'a', summonerId: 1 }, { puuid: 'b', summonerId: 22 }],
     getInfo: id => infos[id]
   })
-  assert.equal(badgesOf(one.c).length, 1)
-  assert.deepEqual(textsOf(badgesOf(one.c)[0]), ['RATING', '70'])
-  assert.equal(badgesOf(one.c)[0].children[1].classes[0], 'rs-tone-high')
-  assert.deepEqual(textsOf(badgesOf(two.c)[0]), ['RATING', '40'])
-  assert.equal(badgesOf(three.c).length, 0)
-  assert.equal(one.c.style.position, 'relative')
-  assert.equal(badgesOf(one.c)[0].getAttribute('title'), null)
-  assert.equal(cardOf(badgesOf(one.c)[0]).rating, 70)
-  assert.equal(cardOf(badgesOf(two.c)[0]).tone, 'low')
+  assert.equal(badgesOf(one.host).length, 1)
+  assert.deepEqual(textsOf(badgesOf(one.host)[0]), ['RATING', '70'])
+  assert.equal(badgesOf(one.host)[0].children[1].classes[0], 'rs-tone-high')
+  assert.deepEqual(textsOf(badgesOf(two.host)[0]), ['RATING', '40'])
+  assert.equal(badgesOf(three.host).length, 0)
+  assert.equal(one.host.style.position, 'relative')
+  assert.equal(badgesOf(one.host)[0].parentNode, one.host)
+  assert.equal(badgesOf(one.host)[0].getAttribute('title'), null)
+  assert.equal(cardOf(badgesOf(one.host)[0]).rating, 70)
+  assert.equal(cardOf(badgesOf(two.host)[0]).tone, 'low')
 })
 
 test('glue: unchanged view is not rewritten, a changed one is', () => {
@@ -176,14 +180,14 @@ test('glue: unchanged view is not rewritten, a changed one is', () => {
   const one = banner({ puuid: 'a' })
   let info = { state: 'loading' }
   const view = startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }], getInfo: () => info })
-  const first = badgesOf(one.c)[0]
+  const first = badgesOf(one.host)[0]
   assert.equal(first.children[0].textContent, '…')
   view.tick()
-  assert.equal(badgesOf(one.c)[0], first)
+  assert.equal(badgesOf(one.host)[0], first)
   info = ready(55)
   view.tick()
-  assert.equal(badgesOf(one.c).length, 1)
-  assert.deepEqual(textsOf(badgesOf(one.c)[0]), ['RATING', '55'])
+  assert.equal(badgesOf(one.host).length, 1)
+  assert.deepEqual(textsOf(badgesOf(one.host)[0]), ['RATING', '55'])
 })
 
 test('glue: badge is removed when the member leaves or the lobby is not eligible', () => {
@@ -191,24 +195,120 @@ test('glue: badge is removed when the member leaves or the lobby is not eligible
   const one = banner({ puuid: 'a' })
   let members = [{ puuid: 'a' }]
   const view = startLobbyBadges({ doc, win, getMembers: () => members, getInfo: () => ready(50) })
-  assert.equal(badgesOf(one.c).length, 1)
+  assert.equal(badgesOf(one.host).length, 1)
   members = [{ puuid: 'other' }]
   view.tick()
-  assert.equal(badgesOf(one.c).length, 0)
+  assert.equal(badgesOf(one.host).length, 0)
   members = [{ puuid: 'a' }]
   view.tick()
-  assert.equal(badgesOf(one.c).length, 1)
+  assert.equal(badgesOf(one.host).length, 1)
   members = null
   view.tick()
-  assert.equal(badgesOf(one.c).length, 0)
+  assert.equal(badgesOf(one.host).length, 0)
 })
 
 test('glue: nothing is added when there are no members (custom or other mode)', () => {
   const { doc, banner, win } = fakeClient()
   const one = banner({ puuid: 'a' })
   startLobbyBadges({ doc, win, getMembers: () => null, getInfo: () => ready(50) })
-  assert.equal(badgesOf(one.c).length, 0)
-  assert.equal(one.c.style.position, undefined)
+  assert.equal(badgesOf(one.host).length, 0)
+  assert.equal(one.host.style.position, undefined)
+})
+
+test('glue: champion icons, most played and best win rate, with captions and cards', () => {
+  setLanguage('zh-Hans')
+  const { doc, banner, win } = fakeClient()
+  const one = banner({ puuid: 'a' })
+  let info = ready(55, { championStats: { 7: { games: 4, wins: 3, last: 1 }, 8: { games: 2, wins: 0, last: 0 } } })
+  let members = [{ puuid: 'a' }]
+  const view = startLobbyBadges({
+    doc,
+    win,
+    getMembers: () => members,
+    getInfo: () => info,
+    getName: id => ({ 7: '乐芙兰' })[id]
+  })
+  const picksOf = () => one.host.querySelectorAll('.' + PICKS_CLASS)
+  assert.equal(picksOf().length, 1)
+  const [most, best] = picksOf()[0].children
+  assert.deepEqual(most.children[0].textContent, '常用')
+  const icons = row => row.querySelectorAll('div.rs-pick')
+  assert.deepEqual(icons(most).map(p => p.children[1].textContent), ['4场', '2场'])
+  assert.equal(icons(most)[0].children[0].getAttribute('src'), '/lol-game-data/assets/v1/champion-icons/7.png')
+  assert.deepEqual(icons(best).map(p => [p.children[1].textContent, p.children[1].classes.join(' ')]), [
+    ['75%', 'rs-pick-cap rs-tone-high']
+  ])
+  assert.equal(cardOf(icons(most)[0]).title, '乐芙兰')
+  // Unchanged: the same box stays; changed: rebuilt; member gone: removed.
+  const first = picksOf()[0]
+  view.tick()
+  assert.equal(picksOf()[0], first)
+  info = ready(55, { championStats: { 7: { games: 5, wins: 3, last: 0 } } })
+  view.tick()
+  assert.notEqual(picksOf()[0], first)
+  assert.equal(picksOf().length, 1)
+  members = [{ puuid: 'other' }]
+  view.tick()
+  assert.equal(picksOf().length, 0)
+  // No repeated champion: no icons, the badge stays.
+  members = [{ puuid: 'a' }]
+  info = ready(55, { championStats: { 7: { games: 1, wins: 1, last: 0 } } })
+  view.tick()
+  assert.equal(picksOf().length, 0)
+  assert.equal(badgesOf(one.host).length, 1)
+  setLanguage('en')
+})
+
+test('glue: score and icons sit in the banner holder above the identity block, centred on it', () => {
+  const { doc, banner, win } = fakeClient()
+  const one = banner({ puuid: 'a' })
+  one.c.getBoundingClientRect = () => ({ left: 100, top: 200, width: 80, height: 50 })
+  one.host.getBoundingClientRect = () => ({ left: 50, top: 60, width: 190, height: 500 })
+  one.b.getBoundingClientRect = () => ({ left: 52, top: 60, width: 150, height: 500 })
+  // A holder the client already positions keeps its own position.
+  const positioned = banner({ puuid: 'b' })
+  win.getComputedStyle = el => ({ position: el === positioned.host ? 'absolute' : 'static' })
+  const info = ready(55, { championStats: { 7: { games: 4, wins: 3, last: 0 } } })
+  startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }, { puuid: 'b' }], getInfo: () => info })
+  const badge = badgesOf(one.host)[0]
+  const box = one.host.querySelectorAll('.' + PICKS_CLASS)[0]
+  assert.deepEqual([badge.style.left, badge.style.top], ['90px', 200 - 60 + SCORE_OFFSET + 'px'])
+  assert.deepEqual([box.style.left, box.style.top], ['90px', 200 - 60 + PICKS_OFFSET + 'px'])
+  assert.equal(box.style.transform, picksTransform(150))
+  assert.ok(box.style.transform.includes('scale('))
+  assert.ok(PICKS_OFFSET > SCORE_OFFSET && PICKS_OFFSET < 0)
+  assert.equal(one.host.style.position, 'relative')
+  assert.equal(positioned.host.style.position, undefined)
+  // Nothing inside the client's banner element itself.
+  assert.equal(one.b.querySelectorAll('.' + BADGE_CLASS).length, 0)
+})
+
+test('icon CSS: groups at the two sides, the middle lets the pointer through to the client button', () => {
+  const { doc, banner, win } = fakeClient()
+  banner({ puuid: 'a' })
+  startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }], getInfo: () => ready(50) })
+  const css = doc.head.children.map(n => n.textContent).join('')
+  const picks = css.slice(css.indexOf('.rs-lobby-picks{'))
+  for (const piece of [
+    'justify-content:space-between;pointer-events:none',
+    '.rs-pick-most{margin-right:auto}',
+    '.rs-pick-best{margin-left:auto}',
+    'width:20px;pointer-events:auto',
+    'transform-origin:50% 0'
+  ]) {
+    assert.ok(picks.includes(piece), piece)
+  }
+  // Two groups of three 20 px icons with 1 px between leave at least 28 px free in the middle.
+  assert.ok(PICKS_WIDTH - 2 * (3 * 20 + 2 * 1) >= 28)
+})
+
+test('picksTransform: centred, scaled down only on a banner too narrow for the icons', () => {
+  // The two banner widths measured in the client: own 193 px, a teammate's 173 px.
+  assert.equal(picksTransform(193), 'translateX(-50%)')
+  assert.equal(picksTransform(173), 'translateX(-50%)')
+  assert.equal(picksTransform(PICKS_WIDTH + 2 * PICKS_EDGE), 'translateX(-50%)')
+  assert.equal(picksTransform(140), `translateX(-50%) scale(${((140 - 2 * PICKS_EDGE) / PICKS_WIDTH).toFixed(3)})`)
+  assert.equal(picksTransform(0), 'translateX(-50%)')
 })
 
 const rich = (kda, champions, extra = {}) => ({
@@ -252,12 +352,12 @@ test('glue: one line, rating then KDA then style, separators between, values in 
     getInfo: () => rich(KDA, { 1: 3, 2: 1 }),
     getType: id => types[id]
   })
-  const badge = () => badgesOf(one.c)[0]
+  const badge = () => badgesOf(one.host)[0]
   assert.deepEqual(textsOf(badge()), ['RATING', '53', '·', 'KDA 3.4'])
   types = { 1: 'melee', 2: 'ranged' }
   view.tick()
   assert.deepEqual(textsOf(badge()), ['RATING', '53', '·', 'KDA 3.4', '·', 'Frontline'])
-  assert.equal(badgesOf(one.c).length, 1)
+  assert.equal(badgesOf(one.host).length, 1)
   const kdaPart = badge().children[3]
   assert.deepEqual(kdaPart.children.map(c => [c.textContent, c.classes[0] || '']), [['KDA ', ''], ['3.4', 'rs-val']])
   assert.equal(badge().children[2].classes[0], 'rs-sep')
@@ -278,18 +378,19 @@ test('glue: states without a rating show only the dim text, few games is a dim s
   ]) {
     info = next
     view.tick()
-    assert.deepEqual(textsOf(badgesOf(one.c)[0]), want)
+    assert.deepEqual(textsOf(badgesOf(one.host)[0]), want)
   }
-  assert.equal(badgesOf(one.c)[0].children[2].classes.includes('rs-dim'), true)
+  assert.equal(badgesOf(one.host)[0].children[2].classes.includes('rs-dim'), true)
 })
 
 test('badge CSS: one quiet line of small text, no plate or lines, centred at the top, in the client fonts', () => {
   const { doc, banner, win } = fakeClient()
   banner({ puuid: 'a' })
   startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }], getInfo: () => ready(50) })
-  const css = doc.head.children.map(n => n.textContent).join('')
+  // The badge's own rules, before the champion icons' ones.
+  const css = doc.head.children.map(n => n.textContent).join('').split('.rs-lobby-picks{')[0]
   for (const piece of [
-    'top:12px;left:50%;transform:translateX(-50%)',
+    'top:0;left:50%;transform:translateX(-50%);z-index:1',
     'align-items:baseline;gap:0;padding:0;white-space:nowrap;background:none',
     'text-shadow:0 1px 2px rgba(0,0,0,.95)',
     'pointer-events:auto',
