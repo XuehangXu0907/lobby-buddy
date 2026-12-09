@@ -63,9 +63,29 @@ export function metaTitleLines(info, typeOf) {
 
 const CHAMPION_PATH = id => `/lol-game-data/assets/v1/champions/${id}.json`
 
-export function createChampionStyles({ fetchFn, concurrency = 4 }) {
+// Pengu's DataStore keeps the id -> type table, so later client starts read no champion files.
+export const TYPES_KEY = 'room-shuffle/champion-types'
+
+// store is optional ({ get, set }, like the one the settings use).
+export function createChampionStyles({ fetchFn, concurrency = 4, store }) {
   const types = new Map()
   const pending = new Set()
+  try {
+    const saved = store && store.get(TYPES_KEY)
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+      for (const [id, type] of Object.entries(saved)) if (type === 'melee' || type === 'ranged') types.set(String(id), type)
+    }
+  } catch (e) {
+    console.warn('[room-shuffle] champion types read failed', e)
+  }
+  // Stores only what was read successfully; a failed read leaves no entry.
+  const save = () => {
+    try {
+      if (store) store.set(TYPES_KEY, Object.fromEntries(types))
+    } catch (e) {
+      console.warn('[room-shuffle] champion types save failed', e)
+    }
+  }
 
   async function loadOne(id) {
     try {
@@ -87,6 +107,7 @@ export function createChampionStyles({ fetchFn, concurrency = 4 }) {
   // runs after each type that arrived. Never rejects.
   async function load(ids, onChange) {
     const queue = [...new Set((ids || []).map(String))].filter(id => !types.has(id) && !pending.has(id))
+    const before = types.size
     for (const id of queue) pending.add(id)
     const worker = async () => {
       while (queue.length) {
@@ -100,7 +121,9 @@ export function createChampionStyles({ fetchFn, concurrency = 4 }) {
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
+    const total = queue.length
+    await Promise.all(Array.from({ length: Math.min(concurrency, total) }, worker))
+    if (total > 0 && types.size !== before) save()
   }
 
   return { load, get: id => types.get(String(id)) }

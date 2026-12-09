@@ -1137,7 +1137,7 @@ export function load() {
     }
     applyLanguage()
     ratings = createRatings({ fetchFn: fetchWithTimeout(15000) })
-    championStyles = createChampionStyles({ fetchFn: fetchWithTimeout(15000) })
+    championStyles = createChampionStyles({ fetchFn: fetchWithTimeout(15000), store: window.DataStore })
     autoSwitch = createAutoSwitch({
       fetchFn: fetchWithTimeout(15000),
       onPlan: plan => {
