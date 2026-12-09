@@ -5,6 +5,8 @@ export const SETTINGS_KEY = 'room-shuffle/settings'
 
 export const SETTING_DEFAULTS = {
   balance: true,
+  // Ratings, KDA and play style on the lobby banners, rows and team headers.
+  showRatings: true,
   autoSwitch: false,
   autoAccept: false,
   declineAfterAccept: false,

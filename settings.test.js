@@ -15,6 +15,7 @@ test('settings start with the defaults', () => {
   const settings = createSettings(fakeStore())
   assert.deepEqual(SETTING_DEFAULTS, {
     balance: true,
+    showRatings: true,
     autoSwitch: false,
     autoAccept: false,
     declineAfterAccept: false,

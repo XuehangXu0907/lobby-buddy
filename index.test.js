@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { BUTTON_ID as BUTTON_ID_FOR_TEST, POPOVER_ID } from './settings-ui.js'
 import { ACTIONS_ID } from './action-buttons.js'
 import { PREVIEW_ID, PREVIEW_CLOSE_ID } from './shuffle-preview.js'
+import { ratingsShown } from './index.js'
 import { verifyLine } from './post-code.js'
 import {
   init,
@@ -1063,4 +1064,12 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
   } finally {
     choose('auto')
   }
+})
+
+test('ratingsShown: on by default and without settings, off only when switched off', () => {
+  const with_ = v => ({ get: k => (k === 'showRatings' ? v : undefined) })
+  assert.equal(ratingsShown(null), true)
+  assert.equal(ratingsShown(with_(undefined)), true)
+  assert.equal(ratingsShown(with_(true)), true)
+  assert.equal(ratingsShown(with_(false)), false)
 })

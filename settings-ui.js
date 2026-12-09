@@ -55,6 +55,7 @@ const ANCHORS = [
 const OWN_UI_SELECTOR = '#' + BUTTON_ID + ', #' + POPOVER_ID + ', #' + ACTIONS_ID
 
 export const SETTING_ITEMS = [
+  { key: 'showRatings', labelKey: 'setShowRatings' },
   { key: 'balance', labelKey: 'setBalance' },
   { key: 'autoSwitch', labelKey: 'setAutoSwitch' },
   { key: 'autoAccept', labelKey: 'setAutoAccept' },

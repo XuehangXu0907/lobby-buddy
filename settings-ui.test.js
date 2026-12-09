@@ -15,6 +15,7 @@ import { setLanguage } from './i18n.js'
 setLanguage('zh-Hans')
 
 const values = {
+  showRatings: false,
   balance: true,
   autoSwitch: false,
   autoAccept: true,
@@ -24,11 +25,11 @@ const values = {
 
 const view = { width: 1280, height: 720 }
 
-test('buildSettingsHtml lists five checkboxes in order with labels', () => {
+test('buildSettingsHtml lists six checkboxes in order with labels', () => {
   const html = buildSettingsHtml(values, '1.2.0')
   const keys = [...html.matchAll(/<input type="checkbox" data-key="(\w+)"/g)].map(m => m[1])
-  assert.deepEqual(keys, ['balance', 'autoSwitch', 'autoAccept', 'declineAfterAccept', 'benchNoCooldown'])
-  const labels = ['按评分平衡两队', '自动换边', '自动接受对局', '接受后还能拒绝', '大乱斗秒换英雄']
+  assert.deepEqual(keys, ['showRatings', 'balance', 'autoSwitch', 'autoAccept', 'declineAfterAccept', 'benchNoCooldown'])
+  const labels = ['显示评分', '按评分平衡两队', '自动换边', '自动接受对局', '接受后还能拒绝', '大乱斗秒换英雄']
   let at = -1
   for (const label of labels) {
     const i = html.indexOf(label)
@@ -40,9 +41,9 @@ test('buildSettingsHtml lists five checkboxes in order with labels', () => {
 test('buildSettingsHtml marks checked boxes from the values', () => {
   const html = buildSettingsHtml(values, '1.2.0')
   const inputs = html.match(/<input[^>]*>/g)
-  assert.equal(inputs.length, 5)
+  assert.equal(inputs.length, 6)
   const checked = inputs.map(i => /\schecked\b/.test(i))
-  assert.deepEqual(checked, [true, false, true, false, false])
+  assert.deepEqual(checked, [false, true, false, true, false, false])
 })
 
 test('buildSettingsHtml shows an escaped version line', () => {

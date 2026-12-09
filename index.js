@@ -661,6 +661,10 @@ let championStyles = null
 let badgeKey = null
 let badges = null
 
+// The rating overlays (badges, row scores, team averages) can be switched off;
+// the shuffle preview always shows them.
+export const ratingsShown = s => !s || s.get('showRatings') !== false
+
 function applyLanguage() {
   try {
     setLanguage(resolveLanguage(settings ? settings.get('language') : 'auto', clientLanguage))
@@ -998,7 +1002,7 @@ export function load() {
         win: window,
         getMarks: () => (roster ? slotMarksFor(result, teamPlan, roster, nameOf) : null),
         getScores: () =>
-          ratings && roster
+          ratings && roster && ratingsShown(settings)
             ? {
                 players: roster.players,
                 info: id => ratings.get(id),
@@ -1014,7 +1018,7 @@ export function load() {
       badges = startLobbyBadges({
         doc: document,
         win: window,
-        getMembers: () => badgeMembers,
+        getMembers: () => (ratingsShown(settings) ? badgeMembers : null),
         getInfo: id => (ratings ? ratings.get(id) : undefined),
         getType: id => (championStyles ? championStyles.get(id) : undefined)
       })
@@ -1024,6 +1028,10 @@ export function load() {
     settings.onChange((key, value) => {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
       if (key === 'language') applyLanguage()
+      if (key === 'showRatings') {
+        if (marksView) marksView.tick()
+        if (badges) badges.tick()
+      }
     })
     try {
       actions = startActionButtons({ doc: document, win: window, onAction, reattach })
