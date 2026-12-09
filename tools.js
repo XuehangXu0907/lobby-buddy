@@ -26,7 +26,7 @@ function payloadOf(event, path) {
 }
 
 function warn(what, e) {
-  console.warn('[room-shuffle] ' + what, e)
+  console.warn('[lobby-buddy] ' + what, e)
 }
 
 function classesOf(el) {

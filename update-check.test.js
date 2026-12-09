@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { isNewer, checkForUpdate, MANIFEST_URL, UPDATE_KEY } from './update-check.js'
 
 const HOUR = 60 * 60 * 1000
-const manifest = { version: '1.2.1', url: 'https://github.com/XuehangXu0907/room-shuffle/releases/latest' }
+const manifest = { version: '1.2.1', url: 'https://github.com/XuehangXu0907/lobby-buddy/releases/latest' }
 
 function fakeStore(initial) {
   const data = new Map(initial ? [[UPDATE_KEY, initial]] : [])
@@ -95,7 +95,7 @@ test('checkForUpdate never throws: bad JSON, bad manifest, HTTP error, network e
       const store = fakeStore()
       assert.equal(await checkForUpdate({ fetchFn, store, now: () => 1, current: '1.2.0' }), null, name)
       assert.equal(warnings.length, 1, name)
-      assert.equal(warnings[0][0], '[room-shuffle] update check failed', name)
+      assert.equal(warnings[0][0], '[lobby-buddy] update check failed', name)
       assert.equal(store.data.size, 0, name)
     })
   }

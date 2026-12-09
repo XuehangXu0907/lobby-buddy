@@ -10,7 +10,7 @@ import { watchDom } from './dom-watch.js'
 import { playerMeta, metaTitleLines } from './champion-style.js'
 
 export const BADGE_CLASS = 'rs-lobby-badge'
-export const BADGE_STYLE_ID = 'room-shuffle-badges-style'
+export const BADGE_STYLE_ID = 'lobby-buddy-badges-style'
 export const BADGE_POLL_MS = 500
 
 const DISPLAY_FONT = 'var(--font-display, "LoL Display", serif)'
@@ -157,7 +157,7 @@ export function startLobbyBadges({ doc, win, getMembers, getInfo, getType }) {
         if (!banner) badge.remove()
       }
     } catch (e) {
-      console.warn('[room-shuffle] lobby badges failed', e)
+      console.warn('[lobby-buddy] lobby badges failed', e)
     }
   }
   const timer = win.setInterval(tick, BADGE_POLL_MS)

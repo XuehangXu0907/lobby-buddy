@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { playStyle, createChampionStyles, playerMeta, metaTitleLines, TYPES_KEY } from './champion-style.js'
+import { playStyle, createChampionStyles, playerMeta, metaTitleLines, TYPES_KEY, LEGACY_TYPES_KEY } from './champion-style.js'
 import { setLanguage, t } from './i18n.js'
 
 const typeOf = table => id => table[id]
@@ -163,4 +163,16 @@ test('createChampionStyles ignores a bad stored value and a throwing store', asy
   } finally {
     warn.mock.restore()
   }
+})
+
+test('createChampionStyles migrates the old room-shuffle table once and leaves it in place', () => {
+  const data = new Map([[LEGACY_TYPES_KEY, { 1: 'melee', 2: 'ranged', 3: 'bogus' }]])
+  const store = { get: key => data.get(key), set: (key, value) => data.set(key, value) }
+  const styles = createChampionStyles({ fetchFn: async () => reply({}), store })
+  assert.equal(LEGACY_TYPES_KEY, 'room-shuffle/champion-types')
+  assert.equal(styles.get(1), 'melee')
+  assert.equal(styles.get(2), 'ranged')
+  assert.equal(styles.get(3), undefined)
+  assert.deepEqual(data.get(TYPES_KEY), { 1: 'melee', 2: 'ranged', 3: 'bogus' })
+  assert.deepEqual(data.get(LEGACY_TYPES_KEY), { 1: 'melee', 2: 'ranged', 3: 'bogus' })
 })

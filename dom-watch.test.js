@@ -18,6 +18,7 @@ function el({ id = '', classes = [], parent = null } = {}) {
   return self
 }
 function test1(node, sel) {
+  if (sel === '[id^="lobby-buddy"]') return node.id.startsWith('lobby-buddy')
   if (sel === '[id^="room-shuffle"]') return node.id.startsWith('room-shuffle')
   if (sel === '[class^="rs-"]' || sel === '[class*=" rs-"]') return node.classes.some(c => c.startsWith('rs-'))
   return false
@@ -77,7 +78,7 @@ test('watchDom: changes to or inside our own elements are ignored', () => {
   let runs = 0
   watchDom(w.win, doc, () => runs++)
   const o = w.observer()
-  const gear = el({ id: 'room-shuffle-settings-button', parent: body })
+  const gear = el({ id: 'lobby-buddy-settings-button', parent: body })
   const inside = el({ parent: gear })
   const row = el({ classes: ['custom-member-info-left'], parent: body })
   const score = el({ classes: ['rs-row-score'], parent: row })

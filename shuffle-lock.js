@@ -45,7 +45,7 @@ export function createShuffleLock({
     try {
       onChange()
     } catch (e) {
-      console.warn('[room-shuffle] shuffle lock change failed', e)
+      console.warn('[lobby-buddy] shuffle lock change failed', e)
     }
   }
 

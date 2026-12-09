@@ -9,8 +9,8 @@ import { ACTIONS_ID } from './action-buttons.js'
 import { LANGUAGE_CHOICES } from './settings.js'
 import { watchDom } from './dom-watch.js'
 
-export const BUTTON_ID = 'room-shuffle-settings'
-export const POPOVER_ID = 'room-shuffle-settings-pop'
+export const BUTTON_ID = 'lobby-buddy-settings'
+export const POPOVER_ID = 'lobby-buddy-settings-pop'
 // 32 px with a 20 px gear: at the client's 150 % scale the gear lands on whole pixels
 // and sits centred (28/18 put it half a pixel up-left).
 const BUTTON_SIZE = 32
@@ -186,7 +186,7 @@ function rectOf(el) {
 export function startSettingsButton({ settings, doc, win, version, getUpdate, onPlace }) {
   try {
     const style = doc.createElement('style')
-    style.id = 'room-shuffle-settings-style'
+    style.id = 'lobby-buddy-settings-style'
     style.textContent = SETTINGS_CSS
     doc.head.appendChild(style)
 
@@ -252,7 +252,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
           positionPop()
         }
       } catch (e) {
-        console.warn('[room-shuffle] settings relabel failed', e)
+        console.warn('[lobby-buddy] settings relabel failed', e)
       }
     })
     const openPop = () => {
@@ -266,7 +266,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
           if (key === 'language') settings.set(key, event.target.value)
           else if (key) settings.set(key, event.target.checked === true)
         } catch (e) {
-          console.warn('[room-shuffle] settings change failed', e)
+          console.warn('[lobby-buddy] settings change failed', e)
         }
       })
       pop.addEventListener('click', event => {
@@ -277,7 +277,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
           if (event.preventDefault) event.preventDefault()
           win.open(url, '_blank')
         } catch (e) {
-          console.warn('[room-shuffle] update link failed', e)
+          console.warn('[lobby-buddy] update link failed', e)
         }
       })
       doc.body.appendChild(pop)
@@ -335,7 +335,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
         try {
           onPlace(invite ? { left: placed.left, top: placed.top, size: BUTTON_SIZE, anchor: anchor.name } : null)
         } catch (e) {
-          console.warn('[room-shuffle] place listener failed', e)
+          console.warn('[lobby-buddy] place listener failed', e)
         }
       }
       if (pollTimer === null) pollTimer = win.setInterval(pollTick, POLL_MS)
@@ -346,7 +346,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
         layout()
         positionPop()
       } catch (e) {
-        console.warn('[room-shuffle] settings button layout failed', e)
+        console.warn('[lobby-buddy] settings button layout failed', e)
       }
     }
     // Every POLL_MS: keep our elements attached and the spot inside the view
@@ -355,7 +355,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       try {
         if (layout()) positionPop()
       } catch (e) {
-        console.warn('[room-shuffle] settings button layout failed', e)
+        console.warn('[lobby-buddy] settings button layout failed', e)
       }
     }
 
@@ -365,7 +365,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
         pressed = true
         event.preventDefault()
       } catch (e) {
-        console.warn('[room-shuffle] settings button press failed', e)
+        console.warn('[lobby-buddy] settings button press failed', e)
       }
     })
     win.addEventListener('mouseup', () => {
@@ -375,7 +375,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
         if (pop) closePop()
         else openPop()
       } catch (e) {
-        console.warn('[room-shuffle] settings button release failed', e)
+        console.warn('[lobby-buddy] settings button release failed', e)
       }
     })
     doc.addEventListener('mousedown', event => {
@@ -385,7 +385,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
         if (target.closest('#' + POPOVER_ID) || target.closest('#' + BUTTON_ID)) return
         closePop()
       } catch (e) {
-        console.warn('[room-shuffle] settings popover close failed', e)
+        console.warn('[lobby-buddy] settings popover close failed', e)
       }
     }, true)
     win.addEventListener('resize', safeLayout)
@@ -395,6 +395,6 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
     // through onPlace the buttons, preview and search); the poll stays as a fallback.
     watchDom(win, doc, pollTick)
   } catch (e) {
-    console.warn('[room-shuffle] settings button failed', e)
+    console.warn('[lobby-buddy] settings button failed', e)
   }
 }

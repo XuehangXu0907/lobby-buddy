@@ -1041,9 +1041,9 @@ test('notifyUpdate toasts once per client start', () => {
     notifyUpdate(null)
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
-    assert.deepEqual(calls, ['Room shuffle 1.2.1 is available. Run install-update.cmd in the room-shuffle folder (or download it from GitHub).'])
+    assert.deepEqual(calls, ['Lobby Buddy 1.2.1 is available. Run install-update.cmd in the lobby-buddy folder (or download it from GitHub).'])
     setLanguage('zh-Hant')
-    assert.ok(t('toastUpdate', { v: '1.2.1' }).includes('隨機分隊有新版本 1.2.1'))
+    assert.ok(t('toastUpdate', { v: '1.2.1' }).includes('開黑助手有新版本 1.2.1'))
   } finally {
     setLanguage('zh-Hans')
     if (saved === undefined) delete globalThis.window
@@ -1072,7 +1072,7 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.ok(pop.innerHTML.includes('Balance by rating'))
     assert.ok(pop.innerHTML.includes('<option value="en" selected>'))
-    assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Room shuffle settings')
+    assert.equal(g.byId(BUTTON_ID_FOR_TEST).title, 'Lobby Buddy settings')
     choose('zh-Hant')
     assert.deepEqual(labels(), ['隨機分隊', '提醒換邊', '搜尋&邀請'])
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
@@ -1080,7 +1080,7 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
     assert.deepEqual(labels(), ['随机分队', '提醒换边', '搜索&邀请'])
     assert.ok(pop.innerHTML.includes('<option value="auto" selected>'))
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
-    assert.equal(g.win.DataStore.get('room-shuffle/settings').language, 'auto')
+    assert.equal(g.win.DataStore.get('lobby-buddy/settings').language, 'auto')
   } finally {
     choose('auto')
   }

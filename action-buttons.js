@@ -4,8 +4,8 @@
 // index.js; nothing here touches the DOM at import time and nothing throws
 // into the client.
 
-export const ACTIONS_ID = 'room-shuffle-actions'
-export const ACTIONS_STYLE_ID = 'room-shuffle-actions-style'
+export const ACTIONS_ID = 'lobby-buddy-actions'
+export const ACTIONS_STYLE_ID = 'lobby-buddy-actions-style'
 export const ACTION_NAMES = ['shuffle', 'remind', 'find']
 // Right edge of the row to the gear, and the row height (the gear and INVITE height).
 export const GEAR_GAP = 8
@@ -16,7 +16,7 @@ export const BUTTON_FONT = 'var(--font-display, "LoL Display", serif)'
 // The custom lobby's name sits left of the row. A long name would run under the
 // row, so it is cut short with an ellipsis to end TITLE_GAP before the row.
 export const TITLE_SELECTOR = '.custom-lobby-show .lobby-header-detail.uppercase'
-export const TITLE_STYLE_ID = 'room-shuffle-title-style'
+export const TITLE_STYLE_ID = 'lobby-buddy-title-style'
 export const TITLE_GAP = 16
 const TITLE_MIN = 60
 
@@ -70,7 +70,7 @@ export function startActionButtons({ doc, win, onAction, reattach }) {
       try {
         if (!button.disabled) onAction(name)
       } catch (e) {
-        console.warn('[room-shuffle] action failed', e)
+        console.warn('[lobby-buddy] action failed', e)
       }
     })
     buttons[name] = button
@@ -112,7 +112,7 @@ export function startActionButtons({ doc, win, onAction, reattach }) {
       const rowLeft = root.getBoundingClientRect ? root.getBoundingClientRect().left : NaN
       write('titleCss', titleClampCss(titleRoom(doc.querySelector(TITLE_SELECTOR), rowLeft)), v => (titleStyle.textContent = v))
     } catch (e) {
-      console.warn('[room-shuffle] action buttons failed', e)
+      console.warn('[lobby-buddy] action buttons failed', e)
     }
   }
 

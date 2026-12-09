@@ -247,7 +247,7 @@ test('an SGP failure logs the status, not the token or the request', async () =>
   assert.equal(out.source, 'client')
   const texts = warnTexts()
   assert.equal(texts.length, 1)
-  assert.match(texts[0], /^\[room-shuffle\] /)
+  assert.match(texts[0], /^\[lobby-buddy\] /)
   assert.match(texts[0], /403/)
   for (const secret of ['secret-tok', 'startIndex', SGP]) assert.ok(!texts[0].includes(secret), secret)
 })
@@ -274,7 +274,7 @@ test('a failed player logs why', async () => {
   const ratings = createRatings({ fetchFn })
   await ratings.load(['a'], () => {})
   assert.equal(ratings.get('a').state, 'failed')
-  assert.ok(warnTexts().some(t => /^\[room-shuffle\] rating .*offline/.test(t)), warnTexts().join('\n'))
+  assert.ok(warnTexts().some(t => /^\[lobby-buddy\] rating .*offline/.test(t)), warnTexts().join('\n'))
 })
 
 // --- client fallback: limited detail requests, shared games fetched once
@@ -393,7 +393,7 @@ test('recentCustomTeams returns [] on failure, warns without URLs and retries ne
   }
   assert.deepEqual(await recentCustomTeams('me', failing), [])
   const text = warnTexts().join('\n')
-  assert.ok(text.includes('[room-shuffle]'))
+  assert.ok(text.includes('[lobby-buddy]'))
   assert.ok(!text.includes('secret.example') && !text.includes('abc'))
   const ok = fakeFetch([[/matches\?/, customList([])]])
   assert.deepEqual(await recentCustomTeams('me', ok), [])

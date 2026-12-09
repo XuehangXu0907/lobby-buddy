@@ -6,7 +6,7 @@
 // disconnects when the last one leaves. Without a MutationObserver (tests, old
 // hosts) it does nothing and returns a no-op.
 
-const OURS = '[id^="room-shuffle"],[class^="rs-"],[class*=" rs-"]'
+const OURS = '[id^="lobby-buddy"],[id^="room-shuffle"],[class^="rs-"],[class*=" rs-"]'
 
 const elementOf = node => (node && node.nodeType === 1 ? node : node ? node.parentElement : null)
 
@@ -38,7 +38,7 @@ function createHub(win, root) {
       try {
         fn()
       } catch (e) {
-        console.warn('[room-shuffle] dom watch failed', e)
+        console.warn('[lobby-buddy] dom watch failed', e)
       }
     }
   }
@@ -66,7 +66,7 @@ export function watchDom(win, doc, fn) {
     try {
       hub = createHub(win, root)
     } catch (e) {
-      console.warn('[room-shuffle] dom watch start failed', e)
+      console.warn('[lobby-buddy] dom watch start failed', e)
       return () => {}
     }
     hubs.set(win, hub)

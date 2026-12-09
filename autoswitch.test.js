@@ -545,7 +545,7 @@ test('a retry that throws is caught and logged', async () => {
     broken.on = true
     await h.timers.advanceTo(T0 + 11500)
     assert.equal(warn.mock.callCount(), 1)
-    assert.match(String(warn.mock.calls[0].arguments[0]), /^\[room-shuffle\] auto switch retry failed/)
+    assert.match(String(warn.mock.calls[0].arguments[0]), /^\[lobby-buddy\] auto switch retry failed/)
   } finally {
     warn.mock.restore()
   }

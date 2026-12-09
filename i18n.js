@@ -58,7 +58,8 @@ const en = {
   toastNoChat: 'Lobby chat not found',
   toastNoSignature: 'Cannot sign the teams yet, try again',
   toastIgnoredPost: 'Ignored a team message without a valid code (typed by hand?)',
-  toastUpdate: 'Room shuffle {v} is available. Run install-update.cmd in the room-shuffle folder (or download it from GitHub).',
+  toastUpdate: 'Lobby Buddy {v} is available. Run install-update.cmd in the lobby-buddy folder (or download it from GitHub).',
+  toastOldCopy: 'An old room-shuffle copy is still installed. Delete the room-shuffle folder in Pengu Loader\\plugins, or run install-update.cmd.',
   updateAvailable: '{v} available',
   toastSendFailed: 'Send failed: {reason}',
   toastSent: 'Sent to lobby chat',
@@ -75,7 +76,7 @@ const en = {
   setBenchNoCooldown: 'ARAM free bench swap',
   setLanguage: 'Language',
   langAuto: 'Auto (client)',
-  settingsTitle: 'Room shuffle settings',
+  settingsTitle: 'Lobby Buddy settings',
   chatTeam1: 'Team 1',
   chatTeam2: 'Team 2',
   chatAvg: ' avg {n}',
@@ -136,7 +137,8 @@ const zhHans = {
   toastNoChat: '找不到房间聊天',
   toastNoSignature: '暂时没法生成校验码，请再试一次',
   toastIgnoredPost: '忽略了一条校验不通过的分队消息（可能是手打的）',
-  toastUpdate: '随机分队有新版本 {v}：运行 room-shuffle 文件夹里的 install-update.cmd，或到 GitHub 下载。',
+  toastUpdate: '开黑助手有新版本 {v}：运行 lobby-buddy 文件夹里的 install-update.cmd，或到 GitHub 下载。',
+  toastOldCopy: '旧版 room-shuffle 还装着，请删除 Pengu Loader\\plugins 里的 room-shuffle 文件夹，或运行 install-update.cmd。',
   updateAvailable: '有新版本 {v}',
   toastSendFailed: '发送失败：{reason}',
   toastSent: '已发到房间聊天',
@@ -153,7 +155,7 @@ const zhHans = {
   setBenchNoCooldown: '大乱斗秒换英雄',
   setLanguage: 'Language',
   langAuto: '跟随客户端',
-  settingsTitle: '分队助手设置',
+  settingsTitle: '开黑助手设置',
   chatTeam1: '一队',
   chatTeam2: '二队',
   chatAvg: ' 均分{n}',
@@ -207,7 +209,8 @@ const zhHant = {
   toastNoChat: '找不到房間聊天',
   toastNoSignature: '暫時沒法產生校驗碼，請再試一次',
   toastIgnoredPost: '忽略了一條校驗不通過的分隊訊息（可能是手打的）',
-  toastUpdate: '隨機分隊有新版本 {v}：執行 room-shuffle 資料夾裡的 install-update.cmd，或到 GitHub 下載。',
+  toastUpdate: '開黑助手有新版本 {v}：執行 lobby-buddy 資料夾裡的 install-update.cmd，或到 GitHub 下載。',
+  toastOldCopy: '舊版 room-shuffle 還裝著，請刪除 Pengu Loader\\plugins 裡的 room-shuffle 資料夾，或執行 install-update.cmd。',
   updateAvailable: '有新版本 {v}',
   toastSendFailed: '發送失敗：{reason}',
   toastSent: '已發到房間聊天',
@@ -224,7 +227,7 @@ const zhHant = {
   setBenchNoCooldown: '大亂鬥秒換英雄',
   setLanguage: 'Language',
   langAuto: '跟隨客戶端',
-  settingsTitle: '分隊助手設定',
+  settingsTitle: '開黑助手設定',
   chatTeam1: '一隊',
   chatTeam2: '二隊'
 }
@@ -260,7 +263,7 @@ export function setLanguage(language) {
     try {
       fn(current)
     } catch (e) {
-      console.warn('[room-shuffle] language listener failed', e)
+      console.warn('[lobby-buddy] language listener failed', e)
     }
   }
 }

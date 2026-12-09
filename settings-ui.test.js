@@ -181,14 +181,14 @@ function fakeClient({ invite, normal, topBar, onPlace, settings } = {}) {
       const b = bar.rect
       if (bar.present && x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height) {
         if (bar.hit === 'bar') return barButton
-        if (bar.hit === 'popover') return { closest: sel => (sel.includes('#room-shuffle-settings-pop') ? {} : null) }
+        if (bar.hit === 'popover') return { closest: sel => (sel.includes('#lobby-buddy-settings-pop') ? {} : null) }
         return { closest: () => null }
       }
       const r = normalLobby.rect
       const inNormal = normalLobby.present && x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height
       const hit = inNormal ? normalLobby.hit : lobby.hit
       if (hit === 'invite') return inviteButton
-      if (hit === 'popover') return { closest: sel => (sel.includes('#room-shuffle-settings-pop') ? {} : null) }
+      if (hit === 'popover') return { closest: sel => (sel.includes('#lobby-buddy-settings-pop') ? {} : null) }
       return { closest: () => null }
     },
     captureTypes: [],
@@ -344,7 +344,7 @@ for (const anchors of [{ invite: {} }, { normal: {} }]) {
 test('glue: the tick re-attaches the style and closes a popover whose element was detached', () => {
   const f = fakeClient()
   const style = f.head.children[0]
-  style.id = 'room-shuffle-settings-style'
+  style.id = 'lobby-buddy-settings-style'
   f.fire(f.button, 'mousedown', { button: 0, clientX: 3, clientY: 3, preventDefault() {}, stopPropagation() {} })
   f.fire(f.win, 'mouseup', {})
   const pop = f.body.children.find(c => c.id === POPOVER_ID)
@@ -366,7 +366,7 @@ test('glue: the outside-click closer listens in the capture phase', () => {
 
 test('glue: the popover checkboxes are gold diamonds, not the browser default', () => {
   const f = fakeClient({ invite: {} })
-  const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
+  const css = f.head.children.find(c => c.id === 'lobby-buddy-settings-style').textContent
   assert.ok(css.includes('.rs-set-row input{-webkit-appearance:none;appearance:none;'))
   assert.ok(css.includes('transform:rotate(45deg)'))
   assert.ok(css.includes('input:checked{border-color:#f0e6d2;background:#c8aa6e}'))
@@ -379,7 +379,7 @@ test('glue: the button holds the gold gear in a round hextech-style button', () 
   assert.ok(f.button.innerHTML.startsWith('<svg viewBox="0 0 24 24" width="20" height="20"'))
   assert.ok(f.button.innerHTML.includes('fill="url(#rs-gear-gold)"'))
   assert.ok(!f.button.textContent)
-  const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
+  const css = f.head.children.find(c => c.id === 'lobby-buddy-settings-style').textContent
   assert.ok(css.includes('width:32px;height:32px'))
   assert.ok(css.includes('border-radius:50%;border:2px solid #c8aa6e'))
   assert.ok(!css.includes('opacity:.55'))
@@ -474,11 +474,11 @@ test('glue: a click while pinned still opens and closes the popover', () => {
 test('the settings button title follows a language change', () => {
   const c = fakeClient()
   try {
-    assert.equal(c.button.title, '分队助手设置')
+    assert.equal(c.button.title, '开黑助手设置')
     setLanguage('en')
-    assert.equal(c.button.title, 'Room shuffle settings')
+    assert.equal(c.button.title, 'Lobby Buddy settings')
     setLanguage('zh-Hant')
-    assert.equal(c.button.title, '分隊助手設定')
+    assert.equal(c.button.title, '開黑助手設定')
   } finally {
     setLanguage('zh-Hans')
   }
@@ -518,7 +518,7 @@ test('glue: on the top bar the button is flat like its icons; in a lobby it is t
 
 test('settings CSS: the flat look drops the disc and fills the gear with the top bar colour', () => {
   const f = fakeClient()
-  const css = f.doc.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
+  const css = f.doc.head.children.find(c => c.id === 'lobby-buddy-settings-style').textContent
   assert.ok(css.includes(`.${FLAT_CLASS} svg path{fill:#cdbe91`))
   assert.ok(css.includes(`.${FLAT_CLASS} svg{width:24px;height:24px}`))
   assert.ok(css.includes('background:transparent;box-shadow:none'))
@@ -630,7 +630,7 @@ test('glue: the language select change is stored and relabels the open popover',
     setLanguage('en')
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.ok(pop.innerHTML.includes('<option value="en" selected>English</option>'))
-    assert.equal(f.button.title, 'Room shuffle settings')
+    assert.equal(f.button.title, 'Lobby Buddy settings')
   } finally {
     setLanguage('zh-Hans')
   }
@@ -638,11 +638,11 @@ test('glue: the language select change is stored and relabels the open popover',
 
 test('settings CSS: the popover and its select use the client body font and a flat gold select', () => {
   const f = fakeClient({ invite: {} })
-  const css = f.head.children.find(c => c.id === 'room-shuffle-settings-style').textContent
+  const css = f.head.children.find(c => c.id === 'lobby-buddy-settings-style').textContent
   const font = 'var(--font-body, "LoL Body", sans-serif)'
   assert.ok(css.includes(`#${POPOVER_ID}{position:fixed;z-index:99999;min-width:170px;padding:8px 10px;box-sizing:border-box;\n  font-family:${font};`))
   assert.ok(!css.includes('font-family:inherit'))
   assert.ok(css.includes(`${POPOVER_ID} select{height:20px;`))
   assert.ok(css.includes(`font-family:${font};font-size:12px;\n  color:#cdbe91;background:#010a13;border:1px solid #785a28;border-radius:0;`))
-  assert.ok(css.includes('select:hover,#room-shuffle-settings-pop select:focus{border-color:#c8aa6e}'))
+  assert.ok(css.includes('select:hover,#lobby-buddy-settings-pop select:focus{border-color:#c8aa6e}'))
 })

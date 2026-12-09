@@ -11,13 +11,13 @@ import { BUTTON_FONT, GEAR_GAP, ROW_HEIGHT } from './action-buttons.js'
 import { PREVIEW_GAP, TONE_COLORS } from './shuffle-preview.js'
 import { badgeView } from './lobby-badges.js'
 
-export const SEARCH_ID = 'room-shuffle-search'
-export const SEARCH_STYLE_ID = 'room-shuffle-search-style'
-export const SEARCH_INPUT_ID = 'room-shuffle-search-input'
-export const SEARCH_INLINE_ID = 'room-shuffle-search-inline'
-export const SEARCH_INLINE_INPUT_ID = 'room-shuffle-search-inline-input'
-export const SEARCH_CLOSE_ID = 'room-shuffle-search-close'
-export const SEARCH_INVITE_ID = 'room-shuffle-search-invite'
+export const SEARCH_ID = 'lobby-buddy-search'
+export const SEARCH_STYLE_ID = 'lobby-buddy-search-style'
+export const SEARCH_INPUT_ID = 'lobby-buddy-search-input'
+export const SEARCH_INLINE_ID = 'lobby-buddy-search-inline'
+export const SEARCH_INLINE_INPUT_ID = 'lobby-buddy-search-inline-input'
+export const SEARCH_CLOSE_ID = 'lobby-buddy-search-close'
+export const SEARCH_INVITE_ID = 'lobby-buddy-search-invite'
 // Quiet time after the last keystroke before the search runs.
 export const SEARCH_DEBOUNCE_MS = 500
 // The inline box in the normal lobby's header: size and the gap to the gear.
@@ -301,7 +301,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       write('inviteDisabled', view.invite.disabled === true, v => (inviteButton.disabled = v))
       write('inviteShown', view.invite.show === true, v => (inviteButton.style.display = v ? 'block' : 'none'))
     } catch (e) {
-      console.warn('[room-shuffle] player search failed', e)
+      console.warn('[lobby-buddy] player search failed', e)
     }
   }
 
@@ -318,7 +318,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       if (view === null && from === inlineInput && onOpen) onOpen()
       if (view !== null && onSearch) onSearch(from.value)
     } catch (e) {
-      console.warn('[room-shuffle] player search failed', e)
+      console.warn('[lobby-buddy] player search failed', e)
     }
   }
 
@@ -330,7 +330,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
     try {
       if (onClose) onClose()
     } catch (e) {
-      console.warn('[room-shuffle] player search close failed', e)
+      console.warn('[lobby-buddy] player search close failed', e)
     }
   }
 
@@ -339,7 +339,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
     try {
       if (!inviteButton.disabled && view !== null && onInvite) onInvite()
     } catch (e) {
-      console.warn('[room-shuffle] invite failed', e)
+      console.warn('[lobby-buddy] invite failed', e)
     }
   })
   // Both boxes feed the same search; the inline one also opens the popup it has none of.
@@ -386,7 +386,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
     try {
       if (view === null && String(inlineInput.value).trim() && onOpen) onOpen()
     } catch (e) {
-      console.warn('[room-shuffle] player search open failed', e)
+      console.warn('[lobby-buddy] player search open failed', e)
     }
   })
   // A click outside the inline box and the popup closes the popup.
@@ -398,14 +398,14 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
     try {
       if (view !== null && spot !== null && spot.anchor === 'normal' && event && !inside(event.target)) dismiss()
     } catch (e) {
-      console.warn('[room-shuffle] player search click failed', e)
+      console.warn('[lobby-buddy] player search click failed', e)
     }
   })
   doc.addEventListener('keydown', event => {
     try {
       if (event && event.key === 'Escape') dismiss()
     } catch (e) {
-      console.warn('[room-shuffle] player search key failed', e)
+      console.warn('[lobby-buddy] player search key failed', e)
     }
   })
 
@@ -426,7 +426,7 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
         try {
           input.focus()
         } catch (e) {
-          console.warn('[room-shuffle] player search focus failed', e)
+          console.warn('[lobby-buddy] player search focus failed', e)
         }
       }
     },

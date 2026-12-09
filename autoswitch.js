@@ -209,7 +209,7 @@ export function createAutoSwitch({
       try {
         onTeamPost(postStart({ firstSeen, timestamp: Date.parse(message.timestamp), live }))
       } catch (e) {
-        console.warn('[room-shuffle] team post failed', e)
+        console.warn('[lobby-buddy] team post failed', e)
       }
     }
   }
@@ -223,7 +223,7 @@ export function createAutoSwitch({
     try {
       onPlan(next)
     } catch (e) {
-      console.warn('[room-shuffle] auto switch plan failed', e)
+      console.warn('[lobby-buddy] auto switch plan failed', e)
     }
   }
 
@@ -236,7 +236,7 @@ export function createAutoSwitch({
     try {
       onIgnored(ignored, ignoredKey)
     } catch (e) {
-      console.warn('[room-shuffle] auto switch notice failed', e)
+      console.warn('[lobby-buddy] auto switch notice failed', e)
     }
   }
 
@@ -246,7 +246,7 @@ export function createAutoSwitch({
     try {
       onStatus(status)
     } catch (e) {
-      console.warn('[room-shuffle] auto switch status failed', e)
+      console.warn('[lobby-buddy] auto switch status failed', e)
     }
   }
 
@@ -255,7 +255,7 @@ export function createAutoSwitch({
     try {
       clearTimer(retryTimer)
     } catch (e) {
-      console.warn('[room-shuffle] auto switch retry cancel failed', e)
+      console.warn('[lobby-buddy] auto switch retry cancel failed', e)
     }
     retryTimer = null
   }
@@ -269,12 +269,12 @@ export function createAutoSwitch({
       retryTimer = setTimer(() => {
         retryTimer = null
         // The returned promise never rejects; tests await it.
-        if (g === generation) return attempt().catch(e => console.warn('[room-shuffle] auto switch retry failed', e))
+        if (g === generation) return attempt().catch(e => console.warn('[lobby-buddy] auto switch retry failed', e))
         return null
       }, Math.max(0, delay))
     } catch (e) {
       retryTimer = null
-      console.warn('[room-shuffle] auto switch retry failed', e)
+      console.warn('[lobby-buddy] auto switch retry failed', e)
     }
   }
 
@@ -377,7 +377,7 @@ export function createAutoSwitch({
       if (g !== generation) return
       setStatus(res.status === 400 && text.includes('TEAM_SIZE_LIMIT') ? 'waiting' : 'failed')
     } catch (e) {
-      console.warn('[room-shuffle] auto switch move failed', e)
+      console.warn('[lobby-buddy] auto switch move failed', e)
       if (g === generation) setStatus('failed')
     } finally {
       busy = false
@@ -445,7 +445,7 @@ export function createAutoSwitch({
         }
         await attempt()
       } catch (e) {
-        console.warn('[room-shuffle] auto switch lobby failed', e)
+        console.warn('[lobby-buddy] auto switch lobby failed', e)
       }
     },
     // Reads the lobby chat once now: a lobby joined later already holds team lines.
@@ -458,7 +458,7 @@ export function createAutoSwitch({
         await refreshAssignment(id, g)
         if (g === generation) await attempt()
       } catch (e) {
-        console.warn('[room-shuffle] auto switch plan read failed', e)
+        console.warn('[lobby-buddy] auto switch plan read failed', e)
       }
     },
     async onChatEvent(event) {
@@ -472,7 +472,7 @@ export function createAutoSwitch({
         await refreshAssignment(id, g)
         if (g === generation) await attempt()
       } catch (e) {
-        console.warn('[room-shuffle] auto switch chat failed', e)
+        console.warn('[lobby-buddy] auto switch chat failed', e)
       }
     }
   }

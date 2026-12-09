@@ -1,4 +1,4 @@
-// Pure teammate-variety logic for the room shuffle plugin: how often two
+// Pure teammate-variety logic for the Lobby Buddy plugin: how often two
 // players were on the same team in recent custom games, and a split that
 // balances ratings while avoiding repeat teammates. Must not touch window,
 // document or fetch.

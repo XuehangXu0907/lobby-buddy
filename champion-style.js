@@ -64,26 +64,41 @@ export function metaTitleLines(info, typeOf) {
 const CHAMPION_PATH = id => `/lol-game-data/assets/v1/champions/${id}.json`
 
 // Pengu's DataStore keeps the id -> type table, so later client starts read no champion files.
-export const TYPES_KEY = 'room-shuffle/champion-types'
+export const TYPES_KEY = 'lobby-buddy/champion-types'
+// The key from when the plugin was called room-shuffle; read once, never removed.
+export const LEGACY_TYPES_KEY = 'room-shuffle/champion-types'
 
 // store is optional ({ get, set }, like the one the settings use).
 export function createChampionStyles({ fetchFn, concurrency = 4, store }) {
   const types = new Map()
   const pending = new Set()
   try {
-    const saved = store && store.get(TYPES_KEY)
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    const isObject = v => v && typeof v === 'object' && !Array.isArray(v)
+    let saved = store && store.get(TYPES_KEY)
+    if (!isObject(saved)) {
+      const legacy = store && store.get(LEGACY_TYPES_KEY)
+      if (isObject(legacy)) {
+        // First start after the rename: carry the old table over.
+        saved = legacy
+        try {
+          store.set(TYPES_KEY, legacy)
+        } catch (e) {
+          console.warn('[lobby-buddy] champion types migration failed', e)
+        }
+      }
+    }
+    if (isObject(saved)) {
       for (const [id, type] of Object.entries(saved)) if (type === 'melee' || type === 'ranged') types.set(String(id), type)
     }
   } catch (e) {
-    console.warn('[room-shuffle] champion types read failed', e)
+    console.warn('[lobby-buddy] champion types read failed', e)
   }
   // Stores only what was read successfully; a failed read leaves no entry.
   const save = () => {
     try {
       if (store) store.set(TYPES_KEY, Object.fromEntries(types))
     } catch (e) {
-      console.warn('[room-shuffle] champion types save failed', e)
+      console.warn('[lobby-buddy] champion types save failed', e)
     }
   }
 
@@ -117,7 +132,7 @@ export function createChampionStyles({ fetchFn, concurrency = 4, store }) {
         try {
           if (ok && onChange) onChange()
         } catch (e) {
-          console.warn('[room-shuffle] champion style listener failed', e)
+          console.warn('[lobby-buddy] champion style listener failed', e)
         }
       }
     }

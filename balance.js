@@ -1,4 +1,4 @@
-// Pure team balancing for the room shuffle plugin: seat arithmetic and a
+// Pure team balancing for the Lobby Buddy plugin: seat arithmetic and a
 // rating-balanced split. Must not touch window, document or fetch.
 
 import { NEUTRAL } from './rating.js'

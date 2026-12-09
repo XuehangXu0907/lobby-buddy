@@ -8,10 +8,10 @@ import { escapeHtml } from './index.js'
 import { t } from './i18n.js'
 import { BUTTON_FONT, GEAR_GAP, ROW_HEIGHT } from './action-buttons.js'
 
-export const PREVIEW_ID = 'room-shuffle-preview'
-export const PREVIEW_STYLE_ID = 'room-shuffle-preview-style'
-export const PREVIEW_CLOSE_ID = 'room-shuffle-preview-close'
-export const PREVIEW_CONFIRM_ID = 'room-shuffle-preview-confirm'
+export const PREVIEW_ID = 'lobby-buddy-preview'
+export const PREVIEW_STYLE_ID = 'lobby-buddy-preview-style'
+export const PREVIEW_CLOSE_ID = 'lobby-buddy-preview-close'
+export const PREVIEW_CONFIRM_ID = 'lobby-buddy-preview-confirm'
 // Space between the action row and the box.
 export const PREVIEW_GAP = 6
 export const TEAM_COLORS = ['#0ac8b9', '#e84057']
@@ -129,7 +129,7 @@ export function startShufflePreview({ doc, onClose, onConfirm, reattach }) {
       write('confirmLabel', t('confirm'), v => (confirmButton.textContent = v))
       write('confirmDisabled', view.confirmDisabled === true, v => (confirmButton.disabled = v))
     } catch (e) {
-      console.warn('[room-shuffle] preview failed', e)
+      console.warn('[lobby-buddy] preview failed', e)
     }
   }
 
@@ -140,7 +140,7 @@ export function startShufflePreview({ doc, onClose, onConfirm, reattach }) {
     try {
       if (onClose) onClose()
     } catch (e) {
-      console.warn('[room-shuffle] preview close failed', e)
+      console.warn('[lobby-buddy] preview close failed', e)
     }
   }
 
@@ -149,14 +149,14 @@ export function startShufflePreview({ doc, onClose, onConfirm, reattach }) {
     try {
       if (!confirmButton.disabled && view !== null && onConfirm) onConfirm()
     } catch (e) {
-      console.warn('[room-shuffle] preview confirm failed', e)
+      console.warn('[lobby-buddy] preview confirm failed', e)
     }
   })
   doc.addEventListener('keydown', event => {
     try {
       if (event && event.key === 'Escape') dismiss()
     } catch (e) {
-      console.warn('[room-shuffle] preview key failed', e)
+      console.warn('[lobby-buddy] preview key failed', e)
     }
   })
 

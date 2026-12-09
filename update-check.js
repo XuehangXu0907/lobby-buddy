@@ -1,8 +1,8 @@
 // Looks for a newer release once a day. Never touches window; fetch, store and
 // clock are passed in. A failure is a warning and "no update", never an error.
 
-export const MANIFEST_URL = 'https://raw.githubusercontent.com/XuehangXu0907/room-shuffle/main/version.json'
-export const UPDATE_KEY = 'room-shuffle/update-check'
+export const MANIFEST_URL = 'https://raw.githubusercontent.com/XuehangXu0907/lobby-buddy/main/version.json'
+export const UPDATE_KEY = 'lobby-buddy/update-check'
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const FETCH_TIMEOUT_MS = 8000
 
@@ -75,12 +75,12 @@ export async function checkForUpdate({ fetchFn, store, now = Date.now, current, 
       try {
         if (store) store.set(UPDATE_KEY, { at: time, latest: found.latest, url: found.url })
       } catch (e) {
-        console.warn('[room-shuffle] update check save failed', e)
+        console.warn('[lobby-buddy] update check save failed', e)
       }
     }
     return isNewer(found.latest, current) ? found : null
   } catch (e) {
-    console.warn('[room-shuffle] update check failed', e && e.message ? e.message : e)
+    console.warn('[lobby-buddy] update check failed', e && e.message ? e.message : e)
     return null
   }
 }

@@ -1,4 +1,4 @@
-// Match history for the room shuffle plugin: fetches a player's ARAM Mayhem
+// Match history for the Lobby Buddy plugin: fetches a player's ARAM Mayhem
 // games (SGP first, local client as a fallback) and caches their rating.
 // Uses only the fetchFn it is given; never touches window, document or fetch.
 
@@ -139,7 +139,7 @@ export async function fetchMayhemGames(puuid, fetchFn, options = {}) {
   try {
     return { games: await sgpGames(puuid, fetchFn), source: 'sgp' }
   } catch (e) {
-    console.warn('[room-shuffle] match server not used, reading client history:', reasonOf(e))
+    console.warn('[lobby-buddy] match server not used, reading client history:', reasonOf(e))
     return { games: await clientGames(puuid, fetchFn, options.gameCache), source: 'client' }
   }
 }
@@ -153,7 +153,7 @@ export function createRatings({ fetchFn, now = Date.now, ttlMs = 1800000, concur
       const { games, source } = await fetchMayhemGames(puuid, fetchFn, { gameCache })
       entries.set(puuid, { state: 'ready', rating: playerRating(games, puuid), source, at: now() })
     } catch (e) {
-      console.warn('[room-shuffle] rating failed for a player:', reasonOf(e))
+      console.warn('[lobby-buddy] rating failed for a player:', reasonOf(e))
       entries.set(puuid, { state: 'failed', at: now() })
     }
   }
@@ -231,7 +231,7 @@ export async function recentCustomTeams(puuid, fetchFn, options = {}) {
     teamsCache.set(puuid, { at: now(), games })
     return games
   } catch (e) {
-    console.warn('[room-shuffle] custom game history failed:', reasonOf(e))
+    console.warn('[lobby-buddy] custom game history failed:', reasonOf(e))
     return []
   }
 }

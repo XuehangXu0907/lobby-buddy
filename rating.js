@@ -1,4 +1,4 @@
-// Pure rating logic for the room shuffle plugin: scores a player from their
+// Pure rating logic for the Lobby Buddy plugin: scores a player from their
 // recent ARAM Mayhem games. Must not touch window, document or fetch.
 
 export const WEIGHTS = {

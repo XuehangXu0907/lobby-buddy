@@ -10,7 +10,7 @@ import { watchDom } from './dom-watch.js'
 import { teamAverageOf } from './balance.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
-export const MARK_STYLE_ID = 'room-shuffle-marks-style'
+export const MARK_STYLE_ID = 'lobby-buddy-marks-style'
 export const MARK_POLL_MS = 500
 export const SCORE_CLASS = 'rs-row-score'
 export const WRONG_CLASS = 'rs-wrong-team'
@@ -346,7 +346,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong }) {
         if (wrong && wrong.length) wrongColumn(doc, column, wrong)
       })
     } catch (e) {
-      console.warn('[room-shuffle] slot marks failed', e)
+      console.warn('[lobby-buddy] slot marks failed', e)
     }
   }
   const timer = win.setInterval(tick, MARK_POLL_MS)

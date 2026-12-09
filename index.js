@@ -1,4 +1,4 @@
-// Pure, DOM-free logic for the room shuffle plugin.
+// Pure, DOM-free logic for the Lobby Buddy plugin.
 // Nothing here may touch window, document or fetch at module top level.
 
 import { blueCountOptions, teamAverageOf } from './balance.js'
@@ -351,7 +351,7 @@ function toastError(message) {
   try {
     if (window.Toast && window.Toast.error) window.Toast.error(message)
   } catch (e) {
-    console.warn('[room-shuffle] toast failed', e)
+    console.warn('[lobby-buddy] toast failed', e)
   }
 }
 
@@ -359,7 +359,7 @@ function toastSuccess(message) {
   try {
     if (window.Toast && window.Toast.success) window.Toast.success(message)
   } catch (e) {
-    console.warn('[room-shuffle] toast failed', e)
+    console.warn('[lobby-buddy] toast failed', e)
   }
 }
 
@@ -370,7 +370,7 @@ function toastWarning(message) {
     if (window.Toast.warning) window.Toast.warning(message)
     else if (window.Toast.error) window.Toast.error(message)
   } catch (e) {
-    console.warn('[room-shuffle] toast failed', e)
+    console.warn('[lobby-buddy] toast failed', e)
   }
 }
 
@@ -420,7 +420,7 @@ export function startUpdateCheck() {
       })
       if (info) notifyUpdate(info)
     } catch (e) {
-      console.warn('[room-shuffle] update check failed', e)
+      console.warn('[lobby-buddy] update check failed', e)
     }
   }, 10000)
   if (timer && timer.unref) timer.unref()
@@ -450,7 +450,7 @@ async function resolveName(member) {
       }
     }
   } catch (e) {
-    console.warn('[room-shuffle] name lookup failed', e)
+    console.warn('[lobby-buddy] name lookup failed', e)
   } finally {
     pendingNames.delete(member.puuid)
   }
@@ -517,7 +517,7 @@ async function onSearch(text) {
   try {
     player = await lookupPlayer(fetchWithTimeout(15000), riotId)
   } catch (e) {
-    console.warn('[room-shuffle] player search failed', e)
+    console.warn('[lobby-buddy] player search failed', e)
     if (seq === searchSeq) {
       search = { text, key, phase: 'failed', player: null }
       renderSearch()
@@ -540,7 +540,7 @@ async function onSearch(text) {
       onRatingsChanged()
       loadStyles(ids, onRatingsChanged)
     })
-    .catch(e => console.warn('[room-shuffle] search rating load failed', e))
+    .catch(e => console.warn('[lobby-buddy] search rating load failed', e))
 }
 
 async function doInvite() {
@@ -565,7 +565,7 @@ async function doInvite() {
     }, INVITED_MS + 50)
     if (invitedTimer && invitedTimer.unref) invitedTimer.unref()
   } catch (e) {
-    console.warn('[room-shuffle] invite failed', e)
+    console.warn('[lobby-buddy] invite failed', e)
     // A failed request is no invite.
     if (invitedAt.get(player.puuid) === stamp) invitedAt.delete(player.puuid)
     toastError(t('toastInviteFailed'))
@@ -600,7 +600,7 @@ function onLobby(lobby) {
       result = null
       candidate = null
       lobbyKey = roster.lobbyKey
-      loadHistory().catch(e => console.warn('[room-shuffle] history load failed', e))
+      loadHistory().catch(e => console.warn('[lobby-buddy] history load failed', e))
     }
     allMembers().forEach(resolveName)
     loadRatings()
@@ -629,7 +629,7 @@ function loadStyles(puuids, onChange) {
       for (const id of Object.keys(info.rating.champions)) ids.add(id)
     }
   }
-  if (ids.size) championStyles.load([...ids], onChange).catch(e => console.warn('[room-shuffle] champion types failed', e))
+  if (ids.size) championStyles.load([...ids], onChange).catch(e => console.warn('[lobby-buddy] champion types failed', e))
 }
 
 // The puuids whose ratings the lobby banners need: none unless this is a
@@ -656,7 +656,7 @@ function loadBadgeRatings() {
       loadStyles(ids, onRatingsChanged)
     })
     .then(() => loadStyles(ids, onRatingsChanged))
-    .catch(e => console.warn('[room-shuffle] badge rating load failed', e))
+    .catch(e => console.warn('[lobby-buddy] badge rating load failed', e))
   onRatingsChanged()
 }
 
@@ -668,7 +668,7 @@ function onRatingsChanged() {
     if (marksView) marksView.tick()
     if (badges) badges.tick()
   } catch (e) {
-    console.warn('[room-shuffle] ratings refresh failed', e)
+    console.warn('[lobby-buddy] ratings refresh failed', e)
   }
   renderSearch()
 }
@@ -689,7 +689,7 @@ function loadRatings() {
   ratings
     .load(ids, onRating)
     .then(() => loadStyles(ids, onRatingsChanged))
-    .catch(e => console.warn('[room-shuffle] rating load failed', e))
+    .catch(e => console.warn('[lobby-buddy] rating load failed', e))
   // The loads above marked entries as loading; show it now.
   render()
 }
@@ -795,7 +795,7 @@ export function reattach(el, parent) {
     parent.appendChild(el)
     return true
   } catch (e) {
-    console.warn('[room-shuffle] reattach failed', e)
+    console.warn('[lobby-buddy] reattach failed', e)
     return false
   }
 }
@@ -817,7 +817,7 @@ function applyLanguage() {
   try {
     setLanguage(resolveLanguage(settings ? settings.get('language') : 'auto', clientLanguage))
   } catch (e) {
-    console.warn('[room-shuffle] language failed', e)
+    console.warn('[lobby-buddy] language failed', e)
   }
 }
 
@@ -855,7 +855,7 @@ function render() {
     if (candidate && searchPopup && searchPopup.open) searchPopup.close()
     renderSearch()
   } catch (e) {
-    console.warn('[room-shuffle] render failed', e)
+    console.warn('[lobby-buddy] render failed', e)
   }
 }
 
@@ -916,7 +916,7 @@ async function shuffleNow() {
     candidate = { blue: split.blue, red: split.red }
     candidateHistory = past.length
   } catch (e) {
-    console.warn('[room-shuffle] shuffle failed', e)
+    console.warn('[lobby-buddy] shuffle failed', e)
   } finally {
     shuffling = false
     render()
@@ -976,7 +976,7 @@ async function currentPuuid() {
     const data = res.ok ? await res.json() : null
     return data && data.puuid ? data.puuid : null
   } catch (e) {
-    console.warn('[room-shuffle] summoner read failed', e)
+    console.warn('[lobby-buddy] summoner read failed', e)
     return null
   }
 }
@@ -1016,7 +1016,7 @@ async function postToLobbyChat(lines) {
     toastSuccess(t('toastSent'))
     return true
   } catch (e) {
-    console.warn('[room-shuffle] send failed', e)
+    console.warn('[lobby-buddy] send failed', e)
     toastError(t('toastSendFailed', { reason: e && e.message ? e.message : e }))
     return false
   } finally {
@@ -1040,7 +1040,7 @@ async function fetchInitialPhase() {
       render()
     }
   } catch (e) {
-    console.warn('[room-shuffle] phase fetch failed', e)
+    console.warn('[lobby-buddy] phase fetch failed', e)
   }
 }
 
@@ -1068,7 +1068,7 @@ export function init(context) {
         sawLobbyEvent = true
         onLobby(lobby)
       } catch (e) {
-        console.warn('[room-shuffle] lobby event failed', e)
+        console.warn('[lobby-buddy] lobby event failed', e)
       }
     })
     // Exception to exact-uri filtering: lobby chat messages arrive under
@@ -1077,7 +1077,7 @@ export function init(context) {
       try {
         if (autoSwitch) autoSwitch.onChatEvent(event)
       } catch (e) {
-        console.warn('[room-shuffle] chat event failed', e)
+        console.warn('[lobby-buddy] chat event failed', e)
       }
     })
     context.socket.observe(PHASE_PATH, event => {
@@ -1088,11 +1088,11 @@ export function init(context) {
         phase = typeof value === 'string' ? value : null
         render()
       } catch (e) {
-        console.warn('[room-shuffle] phase event failed', e)
+        console.warn('[lobby-buddy] phase event failed', e)
       }
     })
   } catch (e) {
-    console.warn('[room-shuffle] observe failed', e)
+    console.warn('[lobby-buddy] observe failed', e)
   }
 }
 
@@ -1108,7 +1108,7 @@ async function loadClientLanguage() {
       applyLanguage()
     }
   } catch (e) {
-    console.warn('[room-shuffle] locale fetch failed', e)
+    console.warn('[lobby-buddy] locale fetch failed', e)
   }
 }
 
@@ -1118,7 +1118,7 @@ export function load() {
       clientLanguage = pickLanguage(document.documentElement && document.documentElement.lang)
       setLanguage(clientLanguage)
     } catch (e) {
-      console.warn('[room-shuffle] page language failed', e)
+      console.warn('[lobby-buddy] page language failed', e)
     }
     onLanguageChange(() => {
       render()
@@ -1126,13 +1126,13 @@ export function load() {
       try {
         if (marksView) marksView.tick()
       } catch (e) {
-        console.warn('[room-shuffle] slot marks refresh failed', e)
+        console.warn('[lobby-buddy] slot marks refresh failed', e)
       }
     })
     try {
       settings = createSettings(window.DataStore)
     } catch (e) {
-      console.warn('[room-shuffle] settings failed', e)
+      console.warn('[lobby-buddy] settings failed', e)
       settings = createSettings(undefined)
     }
     applyLanguage()
@@ -1164,7 +1164,7 @@ export function load() {
         getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null)
       })
     } catch (e) {
-      console.warn('[room-shuffle] slot marks start failed', e)
+      console.warn('[lobby-buddy] slot marks start failed', e)
     }
     try {
       badges = startLobbyBadges({
@@ -1175,7 +1175,7 @@ export function load() {
         getType: id => (championStyles ? championStyles.get(id) : undefined)
       })
     } catch (e) {
-      console.warn('[room-shuffle] lobby badges start failed', e)
+      console.warn('[lobby-buddy] lobby badges start failed', e)
     }
     settings.onChange((key, value) => {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
@@ -1190,7 +1190,7 @@ export function load() {
     try {
       actions = startActionButtons({ doc: document, win: window, onAction, reattach })
     } catch (e) {
-      console.warn('[room-shuffle] action buttons failed', e)
+      console.warn('[lobby-buddy] action buttons failed', e)
     }
     try {
       preview = startShufflePreview({
@@ -1204,13 +1204,13 @@ export function load() {
         }
       })
     } catch (e) {
-      console.warn('[room-shuffle] preview failed', e)
+      console.warn('[lobby-buddy] preview failed', e)
     }
     try {
       searchPopup = startPlayerSearch({
         doc: document,
         reattach,
-        onSearch: text => onSearch(text).catch(e => console.warn('[room-shuffle] player search failed', e)),
+        onSearch: text => onSearch(text).catch(e => console.warn('[lobby-buddy] player search failed', e)),
         onInvite: doInvite,
         onOpen: openSearch,
         // Only ARAM Mayhem lobbies get the inline box, like the badges.
@@ -1218,7 +1218,7 @@ export function load() {
         onClose: () => {}
       })
     } catch (e) {
-      console.warn('[room-shuffle] player search start failed', e)
+      console.warn('[lobby-buddy] player search start failed', e)
     }
     try {
       startSettingsButton({
@@ -1235,13 +1235,13 @@ export function load() {
         }
       })
     } catch (e) {
-      console.warn('[room-shuffle] settings button failed', e)
+      console.warn('[lobby-buddy] settings button failed', e)
     }
     if (pluginSocket) {
       try {
         startTools({ socket: pluginSocket, settings, fetchFn: fetchWithTimeout(15000), doc: document })
       } catch (e) {
-        console.warn('[room-shuffle] tools failed', e)
+        console.warn('[lobby-buddy] tools failed', e)
       }
     }
     try {
@@ -1251,11 +1251,11 @@ export function load() {
         selector: `#${ACTIONS_ID}, #${PREVIEW_ID}, #${SEARCH_ID}, #${SEARCH_INLINE_ID}, #${BUTTON_ID}, #${POPOVER_ID}`
       })
     } catch (e) {
-      console.warn('[room-shuffle] drag guard failed', e)
+      console.warn('[lobby-buddy] drag guard failed', e)
     }
     render()
   } catch (e) {
-    console.warn('[room-shuffle] load failed', e)
+    console.warn('[lobby-buddy] load failed', e)
     return
   }
   fetchInitialPhase()

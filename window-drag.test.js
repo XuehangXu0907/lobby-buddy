@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startDragGuard } from './window-drag.js'
 
-const SELECTOR = '#room-shuffle-actions, #room-shuffle-settings, #room-shuffle-settings-pop'
+const SELECTOR = '#lobby-buddy-actions, #lobby-buddy-settings, #lobby-buddy-settings-pop'
 
 // A target whose closest() says whether it belongs to our UI.
 const ours = { closest: sel => (sel === SELECTOR ? ours : null) }

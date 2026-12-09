@@ -3,6 +3,7 @@
 // to the sender (puuid), the lobby (partyId), one send (nonce) and the team.
 // Pure and synchronous: a compact SHA-256, no crypto.subtle, no dependencies.
 
+// Stays 'room-shuffle/v1': part of the signed-post protocol shared with older versions.
 const SALT = 'room-shuffle/v1'
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const NONCE_LENGTH = 3

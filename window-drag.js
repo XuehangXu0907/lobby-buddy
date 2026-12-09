@@ -20,14 +20,14 @@ export function startDragGuard({ doc, win, selector }) {
         request: JSON.stringify({ name: 'Mouse.SetDragEnabled', params: [!wantOff] })
       })
     } catch (e) {
-      console.warn('[room-shuffle] drag guard failed', e)
+      console.warn('[lobby-buddy] drag guard failed', e)
     }
   }
   const guarded = fn => event => {
     try {
       fn(event)
     } catch (e) {
-      console.warn('[room-shuffle] drag guard failed', e)
+      console.warn('[lobby-buddy] drag guard failed', e)
     }
   }
 
