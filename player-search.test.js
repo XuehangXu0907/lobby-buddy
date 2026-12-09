@@ -283,7 +283,7 @@ test('opening focuses the input and sits where the preview goes', () => {
   assert.equal(f.root.style.left, '687px')
   assert.equal(f.root.style.top, '142px')
   assert.equal(f.result.innerHTML, '<b>x</b>')
-  assert.equal(f.input.placeholder, 'Paste Name#TAG')
+  assert.equal(f.input.placeholder, 'Search & invite')
   f.api.show({ ...VIEW, html: 'y' })
   assert.equal(f.input.focused, 1, 'a new view does not steal the focus again')
   assert.equal(f.inline.style.display, 'none', 'no inline box at the INVITE spot')
@@ -448,7 +448,7 @@ test('the inline box shows only for the normal anchor, left of the gear and cent
   f.api.place(gear('normal'))
   f.api.place(null)
   assert.equal(f.inline.style.display, 'none')
-  assert.equal(f.inlineInput.placeholder, 'Paste Name#TAG')
+  assert.equal(f.inlineInput.placeholder, 'Search & invite')
 })
 
 test('the inline box styles: 220 x 28, client input look, magnifier icon', () => {

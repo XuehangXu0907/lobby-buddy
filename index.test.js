@@ -1068,7 +1068,7 @@ test('glue: choosing a language in the settings relabels the buttons and the pop
     // The fake client's locale is zh_CN.
     assert.deepEqual(labels(), ['随机分队', '提醒换边', '搜索&邀请'])
     choose('en')
-    assert.deepEqual(labels(), ['Shuffle', 'Remind', 'Find & invite'])
+    assert.deepEqual(labels(), ['Shuffle', 'Remind', 'Search & invite'])
     assert.ok(pop.innerHTML.includes('<span>Language</span>'))
     assert.ok(pop.innerHTML.includes('Balance by rating'))
     assert.ok(pop.innerHTML.includes('<option value="en" selected>'))
