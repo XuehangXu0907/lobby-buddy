@@ -90,12 +90,28 @@ function shrink(mean, count) {
   return count >= MIN_GAMES ? mean : (count * mean + (MIN_GAMES - count) * NEUTRAL) / MIN_GAMES
 }
 
+// (kills + assists) / max(1, deaths) over the totals; null without games.
+export function kdaRatio(kda) {
+  if (!kda || !(kda.games > 0)) return null
+  return (kda.kills + kda.assists) / Math.max(1, kda.deaths)
+}
+
 export function playerRating(games, puuid) {
-  const scored = [...(games || [])]
+  const played = [...(games || [])]
     .sort((a, b) => b.gameCreation - a.gameCreation)
-    .map(game => gameScore(game, puuid))
-    .filter(Boolean)
+    .map(game => ({ scored: gameScore(game, puuid), game }))
+    .filter(entry => entry.scored)
     .slice(0, RATING_GAMES)
+  const scored = played.map(entry => entry.scored)
+  const kda = { kills: 0, deaths: 0, assists: 0, games: played.length }
+  const champions = {}
+  for (const { game } of played) {
+    const me = game.participants.find(p => p.puuid === puuid)
+    for (const key of ['kills', 'deaths', 'assists']) if (finite(me[key])) kda[key] += me[key]
+    if (me.championId !== undefined && me.championId !== null) {
+      champions[me.championId] = (champions[me.championId] || 0) + 1
+    }
+  }
   const count = scored.length
   const weights = scored.map((_, i) => 0.5 ** (i / HALF_LIFE_GAMES))
   const total = sum(weights)
@@ -106,6 +122,8 @@ export function playerRating(games, puuid) {
     rating: shrink(average(s => s.score), count),
     count,
     items,
+    kda,
+    champions,
     mark: count === 0 ? 'none' : count < MIN_GAMES ? 'few' : null
   }
 }

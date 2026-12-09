@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { WEIGHTS, itemScore, gameScore, playerRating } from './rating.js'
+import { WEIGHTS, itemScore, gameScore, playerRating, kdaRatio } from './rating.js'
 
 const BASE = {
   kills: 5,
@@ -167,4 +167,29 @@ test('playerRating returns weighted item averages', () => {
   const result = playerRating(games, 'p0')
   assert.ok(Math.abs(result.items.win - 100) < 1e-9)
   assert.ok(Math.abs(result.items.damage - 50) < 1e-9)
+})
+
+test('playerRating totals kills, deaths, assists and counts champions over the scored games', () => {
+  const games = [
+    game({ created: 3, players: { 0: { kills: 10, deaths: 2, assists: 4, championId: 11 } } }),
+    game({ created: 2, players: { 0: { kills: 1, deaths: 3, assists: 5, championId: 11 } } }),
+    game({ created: 1, players: { 0: { kills: 0, deaths: 0, assists: 1, championId: 22 } } }),
+    game({ mode: 'CLASSIC', created: 4, players: { 0: { kills: 99, deaths: 99, assists: 99, championId: 33 } } })
+  ]
+  const result = playerRating(games, 'p0')
+  assert.deepEqual(result.kda, { kills: 11, deaths: 5, assists: 10, games: 3 })
+  assert.deepEqual(result.champions, { 11: 2, 22: 1 })
+})
+
+test('playerRating without games has empty kda and champions', () => {
+  const result = playerRating([], 'p0')
+  assert.deepEqual(result.kda, { kills: 0, deaths: 0, assists: 0, games: 0 })
+  assert.deepEqual(result.champions, {})
+})
+
+test('kdaRatio: (kills + assists) / max(1, deaths), null without games', () => {
+  assert.equal(kdaRatio({ kills: 11, deaths: 5, assists: 10, games: 3 }), 4.2)
+  assert.equal(kdaRatio({ kills: 4, deaths: 0, assists: 2, games: 1 }), 6)
+  assert.equal(kdaRatio({ kills: 0, deaths: 0, assists: 0, games: 0 }), null)
+  assert.equal(kdaRatio(undefined), null)
 })

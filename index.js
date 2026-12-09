@@ -13,6 +13,7 @@ import { startSettingsButton, BUTTON_ID, POPOVER_ID } from './settings-ui.js'
 import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
+import { createChampionStyles } from './champion-style.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startDragGuard } from './window-drag.js'
 import { checkForUpdate } from './update-check.js'
@@ -485,6 +486,20 @@ export function readBadgeMembers(lobby) {
   return members
 }
 
+// Reads the attack types of the champions in these players' ready ratings, then
+// calls onChange() as each type arrives (to redraw what shows them).
+function loadStyles(puuids, onChange) {
+  if (!ratings || !championStyles) return
+  const ids = new Set()
+  for (const puuid of puuids) {
+    const info = ratings.get(puuid)
+    if (info && info.rating && info.rating.champions) {
+      for (const id of Object.keys(info.rating.champions)) ids.add(id)
+    }
+  }
+  if (ids.size) championStyles.load([...ids], onChange).catch(e => console.warn('[room-shuffle] champion types failed', e))
+}
+
 // Loads the ratings shown on lobby banners, once per set of members.
 function loadBadgeRatings() {
   if (!ratings || !badgeMembers) {
@@ -498,7 +513,11 @@ function loadBadgeRatings() {
   const tick = () => {
     if (badges) badges.tick()
   }
-  ratings.load(ids, tick).catch(e => console.warn('[room-shuffle] badge rating load failed', e))
+  const onRating = () => {
+    tick()
+    loadStyles(ids, tick)
+  }
+  ratings.load(ids, onRating).catch(e => console.warn('[room-shuffle] badge rating load failed', e))
   tick()
 }
 
@@ -621,6 +640,7 @@ let clientLanguage = 'en'
 let marksView = null
 // Normal ARAM Mayhem lobby banners: the members, their ratings key, the glue.
 let badgeMembers = null
+let championStyles = null
 let badgeKey = null
 let badges = null
 
@@ -944,6 +964,7 @@ export function load() {
     }
     applyLanguage()
     ratings = createRatings({ fetchFn: fetchWithTimeout(15000) })
+    championStyles = createChampionStyles({ fetchFn: fetchWithTimeout(15000) })
     autoSwitch = createAutoSwitch({
       fetchFn: fetchWithTimeout(15000),
       onPlan: plan => {

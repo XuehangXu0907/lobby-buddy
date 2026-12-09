@@ -81,7 +81,7 @@ const clientDetail = id => ({
   gameCreation: 1000 + id,
   gameDuration: 900,
   participants: [
-    { participantId: 1, teamId: 100, stats: { win: true, kills: 5, assists: 3, totalDamageDealtToChampions: 1000, damageDealtToTurrets: 70, totalMinionsKilled: 9 } },
+    { participantId: 1, teamId: 100, championId: 64, stats: { win: true, kills: 5, deaths: 2, assists: 3, totalDamageDealtToChampions: 1000, damageDealtToTurrets: 70, totalMinionsKilled: 9 } },
     { participantId: 2, teamId: 200, stats: { win: false, kills: 1, assists: 1 } }
   ],
   participantIdentities: [
@@ -99,6 +99,8 @@ test('fromClientGame maps puuid, team and stats', () => {
   assert.equal(me.teamId, 100)
   assert.equal(me.win, true)
   assert.equal(me.kills, 5)
+  assert.equal(me.deaths, 2)
+  assert.equal(me.championId, 64)
   assert.equal(me.totalDamageDealtToChampions, 1000)
   assert.equal(me.damageDealtToBuildings, 70)
   assert.equal(me.totalMinionsKilled, 9)
