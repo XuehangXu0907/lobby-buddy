@@ -334,7 +334,10 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
     }
   })
   // Both boxes feed the same search; the inline one also opens the popup it has none of.
+  // An IME composition in progress (or the key that confirms one): not a finished entry.
+  const composingEvent = event => Boolean(event) && (event.isComposing === true || event.keyCode === 229)
   const wire = el => {
+    let composing = false
     el.addEventListener('paste', () => {
       cancelTimer()
       from = el
@@ -342,14 +345,26 @@ export function startPlayerSearch({ doc, reattach, onSearch, onInvite, onClose, 
       // The pasted text is in the box only after the event.
       timer = setTimeout(search, 0)
     })
-    el.addEventListener('input', () => {
+    el.addEventListener('input', event => {
       // The input event of a paste comes right after it: the paste search stands.
-      if (pasting) return
+      if (pasting || composing || composingEvent(event)) return
+      cancelTimer()
+      from = el
+      timer = setTimeout(search, SEARCH_DEBOUNCE_MS)
+    })
+    el.addEventListener('compositionstart', () => {
+      composing = true
+      cancelTimer()
+    })
+    // The composed text is final now: search after the usual pause.
+    el.addEventListener('compositionend', () => {
+      composing = false
       cancelTimer()
       from = el
       timer = setTimeout(search, SEARCH_DEBOUNCE_MS)
     })
     el.addEventListener('keydown', event => {
+      if (composing || composingEvent(event)) return
       if (event && event.key === 'Enter') {
         from = el
         search()

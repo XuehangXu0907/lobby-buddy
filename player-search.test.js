@@ -317,6 +317,34 @@ test('paste fires onSearch on the next tick, Enter at once, typing after 500 ms'
   }
 })
 
+test('IME: no search while composing, one after compositionend, and the confirming Enter does not search', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    const f = fixture()
+    f.api.place(gear('invite'))
+    f.api.show(VIEW)
+    f.fire(f.input, 'compositionstart')
+    f.input.value = 'ni'
+    f.fire(f.input, 'input', { isComposing: true })
+    mock.timers.tick(SEARCH_DEBOUNCE_MS * 2)
+    assert.deepEqual(f.events.search, [], 'half-composed text is not searched')
+    f.fire(f.input, 'keydown', { key: 'Enter', isComposing: true, keyCode: 229 })
+    f.fire(f.input, 'keydown', { key: 'Enter', keyCode: 229 })
+    assert.deepEqual(f.events.search, [], 'the Enter that confirms the composition')
+    f.input.value = '你好#CN1'
+    f.fire(f.input, 'input', { isComposing: true })
+    f.fire(f.input, 'compositionend')
+    mock.timers.tick(SEARCH_DEBOUNCE_MS - 1)
+    assert.deepEqual(f.events.search, [])
+    mock.timers.tick(1)
+    assert.deepEqual(f.events.search, ['你好#CN1'])
+    f.fire(f.input, 'keydown', { key: 'Enter', keyCode: 13 })
+    assert.equal(f.events.search.length, 2, 'a plain Enter searches at once')
+  } finally {
+    mock.timers.reset()
+  }
+})
+
 test('onSearch throwing never reaches the client', () => {
   const warn = mock.method(console, 'warn', () => {})
   try {
