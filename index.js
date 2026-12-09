@@ -12,7 +12,7 @@ import { startTools } from './tools.js'
 import { startSettingsButton, BUTTON_ID, POPOVER_ID } from './settings-ui.js'
 import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
-import { badgeView } from './lobby-badges.js'
+import { badgeView, startLobbyBadges } from './lobby-badges.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startDragGuard } from './window-drag.js'
 import { checkForUpdate } from './update-check.js'
@@ -451,6 +451,8 @@ async function resolveName(member) {
 
 function onLobby(lobby) {
   roster = readRoster(lobby)
+  badgeMembers = readBadgeMembers(lobby)
+  loadBadgeRatings()
   if (autoSwitch) autoSwitch.onLobby(roster, lobby)
   if (roster && autoSwitch && roster.lobbyKey !== lobbyKey) autoSwitch.readPlan()
   if (!roster) {
@@ -617,6 +619,10 @@ export function reattach(el, parent) {
 // The client's own language, and the one shown: the settings' choice, or the client's for 'auto'.
 let clientLanguage = 'en'
 let marksView = null
+// Normal ARAM Mayhem lobby banners: the members, their ratings key, the glue.
+let badgeMembers = null
+let badgeKey = null
+let badges = null
 
 function applyLanguage() {
   try {
@@ -959,6 +965,16 @@ export function load() {
       })
     } catch (e) {
       console.warn('[room-shuffle] slot marks start failed', e)
+    }
+    try {
+      badges = startLobbyBadges({
+        doc: document,
+        win: window,
+        getMembers: () => badgeMembers,
+        getInfo: id => (ratings ? ratings.get(id) : undefined)
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] lobby badges start failed', e)
     }
     settings.onChange((key, value) => {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
