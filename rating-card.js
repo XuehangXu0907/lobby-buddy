@@ -105,6 +105,7 @@ const BODY_FONT = 'var(--font-body, "LoL Body", sans-serif)'
 const TONE_COLORS = { high: '#0ac8b9', mid: '#c8aa6e', low: '#e84057' }
 const FRONT_COLOR = '#c8aa6e'
 const RANGED_COLOR = '#0397ab'
+const TOGETHER_COLORS = { up: '#0ac8b9', down: '#e84057' }
 
 const CARD_CSS =
   `#${CARD_ID}{position:fixed;z-index:10050;display:none;box-sizing:border-box;width:${CARD_WIDTH}px;` +
@@ -184,7 +185,7 @@ export function renderCard(doc, card, view) {
       span(grid, 'lbc-val', String(item.value), TONE_COLORS[item.tone])
     })
   }
-  if (view.kda || view.style) {
+  if (view.kda || view.style || view.together) {
     const foot = el(card, 'lbc-foot')
     if (view.kda) {
       const row = el(foot, 'lbc-kv')
@@ -202,6 +203,11 @@ export function renderCard(doc, card, view) {
       const ranged = el(split, '')
       ranged.style.width = `${100 - view.style.front}%`
       ranged.style.background = RANGED_COLOR
+    }
+    if (view.together) {
+      const row = el(foot, 'lbc-kv')
+      span(row, '', view.together.label)
+      span(row, 'lbc-strong', view.together.text, TOGETHER_COLORS[view.together.tone])
     }
   }
 }

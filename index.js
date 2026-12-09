@@ -833,6 +833,16 @@ export function isMayhemFlow(flow) {
   return !!(queue && queue.gameMode === 'KIWI')
 }
 
+// The matchmade record of me and puuid as teammates, { games, wins }, from my
+// loaded games (or, until they load, from theirs), or null when there is none.
+// mine and theirs are ratings entries (see history.js).
+export function togetherRecord(mine, theirs, me, puuid) {
+  if (!me || !puuid || me === puuid) return null
+  const matesOf = info => (info && info.state === 'ready' && info.rating && info.rating.mates) || null
+  const record = matesOf(mine) ? matesOf(mine)[puuid] : matesOf(theirs) ? matesOf(theirs)[me] : null
+  return record && record.games > 0 ? record : null
+}
+
 // The rating overlays (badges, row scores, team averages) can be switched off;
 // the shuffle preview always shows them.
 export const ratingsShown = s => !s || s.get('showRatings') !== false
@@ -1243,7 +1253,9 @@ export function load() {
         getMembers: () => (ratingsShown(settings) ? badgeMembers : null),
         getInfo: id => (ratings ? ratings.get(id) : undefined),
         getType: id => (championStyles ? championStyles.get(id) : undefined),
-        getName: id => (championNames ? championNames.get(id) : undefined)
+        getName: id => (championNames ? championNames.get(id) : undefined),
+        getTogether: puuid =>
+          ratings && myPuuid ? togetherRecord(ratings.get(myPuuid), ratings.get(puuid), myPuuid, puuid) : null
       })
     } catch (e) {
       console.warn('[lobby-buddy] lobby badges start failed', e)

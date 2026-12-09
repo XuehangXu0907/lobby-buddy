@@ -49,6 +49,7 @@ export function fromClientGame(game) {
   }
   return {
     gameMode: game.gameMode,
+    gameType: game.gameType,
     gameCreation: game.gameCreation,
     gameDuration: game.gameDuration,
     participants: (game.participants || []).map(p => {

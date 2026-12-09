@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { badgeView, startLobbyBadges, BADGE_CLASS, PICKS_CLASS, PICKS_WIDTH, PICKS_EDGE, picksTransform, SCORE_OFFSET, PICKS_OFFSET } from './lobby-badges.js'
+import { badgeView, togetherView, startLobbyBadges, BADGE_CLASS, PICKS_CLASS, PICKS_WIDTH, PICKS_EDGE, picksTransform, SCORE_OFFSET, PICKS_OFFSET } from './lobby-badges.js'
 import { cardOf } from './rating-card.js'
-import { readBadgeMembers } from './index.js'
+import { readBadgeMembers, togetherRecord } from './index.js'
 import { setLanguage } from './i18n.js'
 
 const ready = (rating, extra = {}) => ({
@@ -405,4 +405,110 @@ test('badge CSS: one quiet line of small text, no plate or lines, centred at the
   }
   assert.ok(!css.includes('border:1px solid'))
   assert.ok(!css.includes('::before') && !css.includes('radial-gradient'))
+})
+
+test('togetherView: record line, card text with the win rate, tone by more wins or losses', () => {
+  setLanguage('zh-Hans')
+  assert.deepEqual(togetherView({ games: 12, wins: 7 }), { line: '同队 7胜5负', card: '7胜5负 · 58%', tone: 'up' })
+  assert.equal(togetherView({ games: 4, wins: 1 }).tone, 'down')
+  assert.equal(togetherView({ games: 2, wins: 1 }).tone, null)
+  assert.equal(togetherView({ games: 0, wins: 0 }), null)
+  assert.equal(togetherView(null), null)
+  setLanguage('en')
+  assert.equal(togetherView({ games: 3, wins: 3 }).line, 'With you 3W 0L')
+})
+
+test('badgeView: the record with you is the last part and a card row; none without games', () => {
+  setLanguage('en')
+  const view = badgeView(ready(55), { together: { games: 5, wins: 2 } })
+  assert.deepEqual(view.parts.at(-1), { label: '', value: 'With you 2W 3L', tone: 'down' })
+  assert.deepEqual(view.card.together, { label: 'With you (matchmade)', text: '2W 3L · 40%', tone: 'down' })
+  assert.equal(badgeView(ready(55), { together: null }).parts.length, 0)
+  assert.equal(badgeView(ready(55), { together: null }).card.together, undefined)
+  // The row score in custom lobbies stays bare.
+  assert.deepEqual(badgeView(ready(55), { bare: true, together: { games: 5, wins: 2 } }).parts, [])
+})
+
+test('togetherRecord: from my games, else from theirs; nothing for me or without games', () => {
+  const entry = mates => ({ state: 'ready', rating: { mates } })
+  const mine = entry({ f: { games: 6, wins: 4 } })
+  const theirs = entry({ me: { games: 9, wins: 1 } })
+  assert.deepEqual(togetherRecord(mine, theirs, 'me', 'f'), { games: 6, wins: 4 })
+  assert.equal(togetherRecord(entry({}), theirs, 'me', 'f'), null)
+  assert.deepEqual(togetherRecord({ state: 'loading' }, theirs, 'me', 'f'), { games: 9, wins: 1 })
+  assert.deepEqual(togetherRecord(undefined, theirs, 'me', 'f'), { games: 9, wins: 1 })
+  assert.equal(togetherRecord(mine, theirs, 'me', 'me'), null)
+  assert.equal(togetherRecord(mine, theirs, null, 'f'), null)
+  assert.equal(togetherRecord(entry({ f: { games: 0, wins: 0 } }), undefined, 'me', 'f'), null)
+})
+
+test('glue: the record with you closes the line, its value toned', () => {
+  setLanguage('zh-Hans')
+  const { doc, banner, win } = fakeClient()
+  const one = banner({ puuid: 'a' })
+  const two = banner({ puuid: 'me' })
+  const records = { a: { games: 12, wins: 7 } }
+  startLobbyBadges({
+    doc,
+    win,
+    getMembers: () => [{ puuid: 'a' }, { puuid: 'me' }],
+    getInfo: () => ready(53),
+    getTogether: puuid => records[puuid] || null
+  })
+  const badge = badgesOf(one.host)[0]
+  assert.deepEqual(textsOf(badge), ['评分', '53', '·', '同队 7胜5负'])
+  const part = badge.children[3]
+  assert.deepEqual(part.children.map(c => [c.textContent, c.classes.join(' ')]), [['同队 7胜5负', 'rs-val rs-up']])
+  assert.equal(cardOf(badge).together.text, '7胜5负 · 58%')
+  assert.deepEqual(textsOf(badgesOf(two.host)[0]), ['评分', '53'])
+  setLanguage('en')
+})
+
+test('glue: a banner covered by another screen (a profile opened from the lobby) loses its score and icons', () => {
+  setLanguage('en')
+  const { doc, body, banner, win } = fakeClient()
+  const one = banner({ puuid: 'a' })
+  one.c.getBoundingClientRect = () => ({ left: 100, top: 200, width: 80, height: 50 })
+  one.host.getBoundingClientRect = () => ({ left: 50, top: 60, width: 190, height: 500 })
+  one.b.getBoundingClientRect = () => ({ left: 52, top: 60, width: 150, height: 500 })
+  const profile = node('div', ['profile-screen'])
+  body.appendChild(profile)
+  // What the page has on top at the centre of the identity block.
+  let top = one.c
+  const points = []
+  doc.elementFromPoint = (x, y) => {
+    points.push([x, y])
+    return top
+  }
+  const info = ready(55, { championStats: { 7: { games: 4, wins: 3, last: 0 } } })
+  const view = startLobbyBadges({ doc, win, getMembers: () => [{ puuid: 'a' }], getInfo: () => info })
+  const shown = () => [badgesOf(one.host).length, one.host.querySelectorAll('.' + PICKS_CLASS).length]
+  assert.deepEqual(shown(), [1, 1])
+  assert.deepEqual(points.at(-1), [140, 225])
+  top = profile
+  view.tick()
+  assert.deepEqual(shown(), [0, 0])
+  top = one.c
+  view.tick()
+  assert.deepEqual(shown(), [1, 1])
+  // Our own elements over the banner do not count as covering it.
+  top = badgesOf(one.host)[0]
+  view.tick()
+  assert.deepEqual(shown(), [1, 1])
+  const card = node('div')
+  card.id = 'lobby-buddy-rating-card'
+  const inner = node('span')
+  card.appendChild(inner)
+  body.appendChild(card)
+  top = inner
+  view.tick()
+  assert.deepEqual(shown(), [1, 1])
+  // Nothing hit (the point is off the window) or a block not laid out: not shown.
+  top = null
+  view.tick()
+  assert.deepEqual(shown(), [0, 0])
+  top = one.c
+  one.c.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0 })
+  view.tick()
+  assert.deepEqual(shown(), [0, 0])
 })

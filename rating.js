@@ -108,8 +108,19 @@ export function playerRating(games, puuid) {
   // Per champion: { games, wins, last }; last is the index of the newest game
   // on it (0 = the newest game), for ties in the lobby's champion icons.
   const championStats = {}
+  // Per teammate in matchmade games (custom games are in-house matches):
+  // { [puuid]: { games, wins } }, for the record with friends in the lobby.
+  const mates = {}
   played.forEach(({ game }, index) => {
     const me = game.participants.find(p => p.puuid === puuid)
+    if (game.gameType === 'MATCHED_GAME') {
+      for (const p of game.participants) {
+        if (!p.puuid || p.puuid === puuid || p.teamId !== me.teamId) continue
+        const record = mates[p.puuid] || (mates[p.puuid] = { games: 0, wins: 0 })
+        record.games += 1
+        if (me.win === true) record.wins += 1
+      }
+    }
     for (const key of ['kills', 'deaths', 'assists']) if (finite(me[key])) kda[key] += me[key]
     if (me.championId !== undefined && me.championId !== null) {
       champions[me.championId] = (champions[me.championId] || 0) + 1
@@ -131,6 +142,7 @@ export function playerRating(games, puuid) {
     kda,
     champions,
     championStats,
+    mates,
     mark: count === 0 ? 'none' : count < MIN_GAMES ? 'few' : null
   }
 }

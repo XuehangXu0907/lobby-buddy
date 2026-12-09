@@ -292,3 +292,19 @@ test('glue: a card whose element was replaced is hidden on the next poll; stop r
   setCard(badge, null)
   assert.equal(cardOf(badge), null)
 })
+
+test('renderCard: the record with you closes the footer, toned', () => {
+  setLanguage('zh-Hans')
+  const { doc } = fakePage()
+  const card = node('div')
+  const view = { ...cardView(ready(), typeOf), together: { label: '和你同队（匹配局）', text: '7胜5负 · 58%', tone: 'up' } }
+  renderCard(doc, card, view)
+  const foot = card.children[2]
+  const row = foot.children.at(-1)
+  assert.deepEqual(texts(row), ['和你同队（匹配局）', '7胜5负 · 58%'])
+  assert.equal(row.children[1].style.color, '#0ac8b9')
+  // Only the record: the footer still shows.
+  renderCard(doc, card, { ...cardView(ready({ items: { damage: 60 }, kda: null }), () => undefined), kda: null, style: null, together: { label: 'x', text: '1胜0负 · 100%', tone: 'up' } })
+  assert.deepEqual(texts(card.children.at(-1)), ['x', '1胜0负 · 100%'])
+  setLanguage('en')
+})

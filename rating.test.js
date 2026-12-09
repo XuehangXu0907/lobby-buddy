@@ -17,7 +17,7 @@ const BASE = {
 }
 
 // Players 0-4 are team 100, players 5-9 are team 200; overrides are keyed by index.
-function game({ mode = 'KIWI', created = 1000, duration = 1200, players = {}, win = true } = {}) {
+function game({ mode = 'KIWI', type = 'MATCHED_GAME', created = 1000, duration = 1200, players = {}, win = true } = {}) {
   const participants = []
   for (let i = 0; i < 10; i++) {
     const teamId = i < 5 ? 100 : 200
@@ -29,7 +29,7 @@ function game({ mode = 'KIWI', created = 1000, duration = 1200, players = {}, wi
       ...(players[i] || {})
     })
   }
-  return { gameMode: mode, gameCreation: created, gameDuration: duration, participants }
+  return { gameMode: mode, gameType: type, gameCreation: created, gameDuration: duration, participants }
 }
 
 test('itemScore compares value with the team average', () => {
@@ -205,4 +205,22 @@ test('kdaRatio: (kills + assists) / max(1, deaths), null without games', () => {
   assert.equal(kdaRatio({ kills: 4, deaths: 0, assists: 2, games: 1 }), 6)
   assert.equal(kdaRatio({ kills: 0, deaths: 0, assists: 0, games: 0 }), null)
   assert.equal(kdaRatio(undefined), null)
+})
+
+test('playerRating counts matchmade games and wins with each teammate', () => {
+  const games = [
+    game({ created: 4, win: true }),
+    game({ created: 3, win: false, players: { 1: { puuid: 'p6' }, 6: { puuid: 'p1' } } }),
+    // Custom games (in-house matches) do not count, nor games without a type.
+    game({ created: 2, win: true, type: 'CUSTOM_GAME' }),
+    game({ created: 1, win: true, type: null }),
+    game({ mode: 'CLASSIC', created: 5, win: true })
+  ]
+  const mates = playerRating(games, 'p0').mates
+  assert.deepEqual(mates.p1, { games: 1, wins: 1 })
+  assert.deepEqual(mates.p6, { games: 1, wins: 0 })
+  assert.deepEqual(mates.p2, { games: 2, wins: 1 })
+  assert.equal(mates.p0, undefined)
+  assert.equal(mates.p5, undefined)
+  assert.deepEqual(playerRating([], 'p0').mates, {})
 })

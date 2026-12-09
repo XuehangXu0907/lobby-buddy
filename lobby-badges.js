@@ -36,6 +36,8 @@ const BADGE_CSS =
   '.rs-lobby-badge .rs-note{margin-left:5px}' +
   '.rs-lobby-badge .rs-part{font-size:10px;font-weight:600;color:#a09b8c}' +
   '.rs-lobby-badge .rs-val{color:#cdbe91}' +
+  '.rs-lobby-badge .rs-val.rs-up{color:#0ac8b9}' +
+  '.rs-lobby-badge .rs-val.rs-down{color:#e84057}' +
   '.rs-lobby-badge .rs-sep{margin:0 4px;font-size:10px;font-weight:600;color:#5b5a56}'
 
 // The champion icons: two groups (most played on the left, best win rate on
@@ -79,10 +81,12 @@ const OWNER_KEY = '__lobbyBuddyBanner'
 // rating-card.js), null when there is none; note is a dim extra text ('' when
 // none); label is the small word before the number ('' for states without a
 // rating); parts is what follows the number: [{ label: 'KDA' | '', value }]
-// (KDA, then the play style), only the known ones. 50 is the team-relative
-// average. bare is the row score: just the number, no label or parts.
-// typeOf(championId) is the loaded attack type, for the play style.
-export function badgeView(info, { bare = false, typeOf } = {}) {
+// (KDA, then the play style, then the record with you), only the known ones;
+// a part may carry tone 'up' | 'down'. 50 is the team-relative average. bare
+// is the row score: just the number, no label or parts. typeOf(championId) is
+// the loaded attack type, for the play style. together is the matchmade
+// record { games, wins } of this player as your teammate, or null.
+export function badgeView(info, { bare = false, typeOf, together = null } = {}) {
   const plain = text => ({ text, tone: null, card: null, note: '', label: '', parts: [] })
   if (!info || info.state === 'loading') return plain('…')
   if (info.state === 'failed') return plain(t('noRating'))
@@ -103,11 +107,30 @@ export function badgeView(info, { bare = false, typeOf } = {}) {
   view.label = t('ratingShort')
   if (meta.kda !== null) view.parts.push({ label: t('kdaLabel'), value: meta.kda })
   if (meta.styleText) view.parts.push({ label: '', value: meta.styleText })
+  const record = togetherView(together)
+  if (record) {
+    view.parts.push({ label: '', value: record.line, tone: record.tone })
+    if (view.card) view.card = { ...view.card, together: { label: t('togetherCard'), text: record.card, tone: record.tone } }
+  }
   return view
 }
 
+// The record with you: { line, card, tone } (tone 'up' with more wins than
+// losses, 'down' with fewer, null when even), or null without games together.
+export function togetherView(together) {
+  const games = together && Number.isFinite(together.games) ? together.games : 0
+  if (!(games > 0)) return null
+  const w = Math.max(0, Math.min(games, Number.isFinite(together.wins) ? together.wins : 0))
+  const l = games - w
+  return {
+    line: t('togetherLine', { w, l }),
+    card: t('togetherValue', { w, l, p: Math.round((w / games) * 100) }),
+    tone: w > l ? 'up' : w < l ? 'down' : null
+  }
+}
+
 const signature = v =>
-  [v.text, v.tone || '', cardSignature(v.card), v.note, v.label, ...v.parts.map(p => p.label + '\u0002' + p.value)].join(
+  [v.text, v.tone || '', cardSignature(v.card), v.note, v.label, ...v.parts.map(p => p.label + '\u0002' + p.value + '\u0002' + (p.tone || ''))].join(
     '\u0001'
   )
 
@@ -135,7 +158,7 @@ function writeBadge(doc, badge, view) {
       el.appendChild(label)
     }
     const value = doc.createElement('span')
-    value.className = 'rs-val'
+    value.className = part.tone ? 'rs-val rs-' + part.tone : 'rs-val'
     value.textContent = part.value
     el.appendChild(value)
     badge.appendChild(el)
@@ -206,11 +229,32 @@ function placeAt(identity, host, el, offset, fit) {
   }
 }
 
+// Whether the identity block of the banner in host is really on screen: laid
+// out, and on top at its centre. A profile opened from the lobby paints over
+// the lobby, which stays laid out underneath, while our elements (z-index 1)
+// would still paint over the profile. Our own elements (the plugin's ids
+// start with OWN_ID_PREFIX) do not count as covering. Judged only where the
+// page can tell (getBoundingClientRect and elementFromPoint).
+const OWN_ID_PREFIX = 'lobby-buddy'
+function bannerShown(doc, identity, host) {
+  if (typeof doc.elementFromPoint !== 'function' || typeof identity.getBoundingClientRect !== 'function') return true
+  const r = identity.getBoundingClientRect()
+  if (!(r.width > 0) || !(r.height > 0)) return false
+  const hit = doc.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2))
+  for (let n = hit; n; n = n.parentNode || n.host) {
+    if (n === host) return true
+    if (typeof n.id === 'string' && n.id.startsWith(OWN_ID_PREFIX)) return true
+  }
+  return false
+}
+
 // getMembers() returns [{ puuid, summonerId }] or null (not a normal Mayhem
 // lobby); getInfo(puuid) returns the ratings service entry; getType(championId)
 // the loaded attack type ('melee' | 'ranged' | undefined), optional;
-// getName(championId) the champion's name for the icons' cards, optional.
-export function startLobbyBadges({ doc, win, getMembers, getInfo, getType, getName }) {
+// getName(championId) the champion's name for the icons' cards, optional;
+// getTogether(puuid) the matchmade record { games, wins } of that player as
+// your teammate, or null, optional.
+export function startLobbyBadges({ doc, win, getMembers, getInfo, getType, getName, getTogether }) {
   let style = null
   const sweep = () => {
     removeAll(doc.querySelectorAll('.' + BADGE_CLASS))
@@ -244,6 +288,7 @@ export function startLobbyBadges({ doc, win, getMembers, getInfo, getType, getNa
           (sid && members.find(m => m.summonerId !== undefined && m.summonerId !== null && String(m.summonerId) === String(sid))) ||
           null
         if (!container || !host || host === doc || !member) continue
+        if (!bannerShown(doc, container, host)) continue
         if (!host.style.position) {
           const position = typeof win.getComputedStyle === 'function' ? win.getComputedStyle(host).position : 'static'
           if (position === 'static') host.style.position = 'relative'
@@ -251,7 +296,7 @@ export function startLobbyBadges({ doc, win, getMembers, getInfo, getType, getNa
         const own = cls =>
           Array.from(host.querySelectorAll('.' + cls)).filter(el => el.parentNode === host && el[OWNER_KEY] === banner)
         const info = getInfo(member.puuid)
-        const view = badgeView(info, { typeOf: getType })
+        const view = badgeView(info, { typeOf: getType, together: getTogether ? getTogether(member.puuid) : null })
         let badge = own(BADGE_CLASS).find(el => el.getAttribute('data-sig') === signature(view))
         if (!badge) {
           badge = doc.createElement('div')
