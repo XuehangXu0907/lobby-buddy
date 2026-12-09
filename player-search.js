@@ -21,7 +21,7 @@ export const SEARCH_INVITE_ID = 'room-shuffle-search-invite'
 // Quiet time after the last keystroke before the search runs.
 export const SEARCH_DEBOUNCE_MS = 500
 // The inline box in the normal lobby's header: size and the gap to the gear.
-export const INLINE_WIDTH = 220
+export const INLINE_WIDTH = 280
 export const INLINE_HEIGHT = 28
 export const INLINE_GAP = 10
 const MAGNIFIER =

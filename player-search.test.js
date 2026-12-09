@@ -283,7 +283,7 @@ test('opening focuses the input and sits where the preview goes', () => {
   assert.equal(f.root.style.left, '687px')
   assert.equal(f.root.style.top, '142px')
   assert.equal(f.result.innerHTML, '<b>x</b>')
-  assert.equal(f.input.placeholder, 'Search & invite')
+  assert.equal(f.input.placeholder, 'Search & invite · Paste Name#TAG')
   f.api.show({ ...VIEW, html: 'y' })
   assert.equal(f.input.focused, 1, 'a new view does not steal the focus again')
   assert.equal(f.inline.style.display, 'none', 'no inline box at the INVITE spot')
@@ -436,7 +436,7 @@ test('the inline box shows only for the normal anchor, left of the gear and cent
   assert.equal(f.inline.style.display, undefined)
   f.api.place(gear('normal', 900, 20))
   assert.equal(f.inline.style.display, 'block')
-  assert.equal(f.inline.style.left, '670px')
+  assert.equal(f.inline.style.left, '610px')
   assert.equal(f.inline.style.top, '22px', 'centred on the 32 px gear')
   f.api.place({ left: 900, top: 20, size: 24, anchor: 'normal' })
   assert.equal(f.inline.style.top, '18px', 'centred on a 24 px gear')
@@ -448,14 +448,14 @@ test('the inline box shows only for the normal anchor, left of the gear and cent
   f.api.place(gear('normal'))
   f.api.place(null)
   assert.equal(f.inline.style.display, 'none')
-  assert.equal(f.inlineInput.placeholder, 'Search & invite')
+  assert.equal(f.inlineInput.placeholder, 'Search & invite · Paste Name#TAG')
 })
 
-test('the inline box styles: 220 x 28, client input look, magnifier icon', () => {
+test('the inline box styles: 280 x 28, client input look, magnifier icon', () => {
   const f = fixture()
   const css = f.head.children.find(c => c.id === SEARCH_STYLE_ID).textContent
   for (const piece of [
-    'width:220px;height:28px',
+    'width:280px;height:28px',
     'padding:0 8px 0 28px',
     'background:#010a13;border:1px solid #3c3c41;border-radius:0',
     'outline:none;box-shadow:none',
