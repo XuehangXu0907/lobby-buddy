@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { badgeView, startLobbyBadges, BADGE_CLASS } from './lobby-badges.js'
+import { cardOf } from './rating-card.js'
 import { readBadgeMembers } from './index.js'
 import { setLanguage } from './i18n.js'
 
@@ -18,7 +19,7 @@ test('badgeView: loading, failed and no games', () => {
   assert.deepEqual([none.text, none.tone], ['No games', null])
 })
 
-test('badgeView: rating text, tone boundaries and title', () => {
+test('badgeView: rating text, tone boundaries and hover card', () => {
   setLanguage('en')
   for (const [value, tone] of [[44, 'low'], [45, 'mid'], [59, 'mid'], [60, 'high'], [53.4, 'mid']]) {
     assert.equal(badgeView(ready(value)).tone, tone, String(value))
@@ -28,7 +29,8 @@ test('badgeView: rating text, tone boundaries and title', () => {
   assert.equal(v.label, 'RATING')
   assert.deepEqual(v.parts, [])
   assert.equal(v.note, '')
-  assert.equal(v.title, '20 games · Damage 60 · KP 55')
+  assert.deepEqual(v.card.items.map(i => [i.label, i.value, i.tone]), [['Damage', 60, 'high'], ['KP', 55, 'mid']])
+  assert.equal(v.card.sub, 'Last 20 games · 50 = average')
 })
 
 test('badgeView: few games adds a dim note; Simplified Chinese', () => {
@@ -164,7 +166,9 @@ test('glue: one badge per mapped banner, puuid first then summoner-id', () => {
   assert.deepEqual(textsOf(badgesOf(two.c)[0]), ['RATING', '40'])
   assert.equal(badgesOf(three.c).length, 0)
   assert.equal(one.c.style.position, 'relative')
-  assert.equal(badgesOf(one.c)[0].getAttribute('title'), '20 games · Damage 60 · KP 55')
+  assert.equal(badgesOf(one.c)[0].getAttribute('title'), null)
+  assert.equal(cardOf(badgesOf(one.c)[0]).rating, 70)
+  assert.equal(cardOf(badgesOf(two.c)[0]).tone, 'low')
 })
 
 test('glue: unchanged view is not rewritten, a changed one is', () => {
@@ -213,22 +217,21 @@ const rich = (kda, champions, extra = {}) => ({
 })
 const KDA = { kills: 20, deaths: 10, assists: 14, games: 4 }
 
-test('badgeView: KDA and play style parts, only the known ones, and the tooltip lines', () => {
+test('badgeView: KDA and play style parts, only the known ones, and the card footer', () => {
   setLanguage('en')
   const type = { 1: 'melee', 2: 'ranged' }
   const full = badgeView(rich(KDA, { 1: 3, 2: 1 }), { typeOf: id => type[id] })
   assert.deepEqual(full.parts, [{ label: 'KDA', value: '3.4' }, { label: '', value: 'Frontline' }])
-  assert.equal(
-    full.title,
-    '20 games · Damage 60\nKDA 5.0 / 2.5 / 3.5 (avg per game)\nFrontline 75% · Ranged 25% (4 games)'
-  )
+  assert.deepEqual(full.card.kda, { label: 'Avg KDA', text: '5.0 / 2.5 / 3.5' })
+  assert.deepEqual(full.card.style, { front: 75, frontText: 'Frontline 75%', rangedText: 'Ranged 25%' })
   const noType = badgeView(rich(KDA, { 1: 3, 2: 1 }))
   assert.deepEqual(noType.parts, [{ label: 'KDA', value: '3.4' }])
   const none = badgeView(rich({ kills: 0, deaths: 0, assists: 0, games: 0 }, {}))
   assert.deepEqual(none.parts, [])
-  // The row score (bare) carries neither label, parts nor extra tooltip lines.
+  // The row score (bare) carries neither label nor parts, but the same card.
   const bare = badgeView(rich(KDA, { 1: 3 }), { bare: true, typeOf: () => 'melee' })
-  assert.deepEqual([bare.label, bare.parts, bare.title], ['', [], '20 games · Damage 60'])
+  assert.deepEqual([bare.label, bare.parts], ['', []])
+  assert.deepEqual([bare.card.kda.text, bare.card.style.front], ['5.0 / 2.5 / 3.5', 100])
   setLanguage('zh-Hans')
   assert.deepEqual(badgeView(rich(KDA, { 1: 4 }), { typeOf: () => 'ranged' }).parts, [
     { label: 'KDA', value: '3.4' },
@@ -258,7 +261,7 @@ test('glue: one line, rating then KDA then style, separators between, values in 
   const kdaPart = badge().children[3]
   assert.deepEqual(kdaPart.children.map(c => [c.textContent, c.classes[0] || '']), [['KDA ', ''], ['3.4', 'rs-val']])
   assert.equal(badge().children[2].classes[0], 'rs-sep')
-  assert.ok(badge().getAttribute('title').includes('Frontline 75% · Ranged 25% (4 games)'))
+  assert.equal(cardOf(badge()).style.rangedText, 'Ranged 25%')
 })
 
 test('glue: states without a rating show only the dim text, few games is a dim suffix', () => {

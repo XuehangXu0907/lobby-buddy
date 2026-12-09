@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { teamAverageOf } from './balance.js'
 import { slotMarks, startSlotMarks, columnAverage, MARK_CLASS, SCORE_CLASS, WRONG_CLASS, AVG_CLASS, META_CLASS } from './slot-marks.js'
 import { setLanguage } from './i18n.js'
+import { cardOf } from './rating-card.js'
 
 const names = { a: 'Ann#NA1', b: 'Bob#NA1', c: 'Cy#NA1', d: 'Dee#NA1', e: 'Eve#NA1' }
 const nameOf = id => names[id]
@@ -353,7 +354,7 @@ test('scores: every view state', () => {
   assert.equal(scoresOf(rows[4].info)[0].children[1].style.color, '#a09b8c')
 })
 
-test('scores: the breakdown is the title; nothing outside the custom lobby or without ratings', () => {
+test('scores: the breakdown is a hover card, not a title; nothing outside the custom lobby or without ratings', () => {
   const c = fakeClient()
   const a = seat(c, 0, 0, 111)
   let enabled = true
@@ -361,9 +362,13 @@ test('scores: the breakdown is the title; nothing outside the custom lobby or wi
     doc: c.doc,
     win: c.win,
     getMarks: () => null,
-    getScores: () => (enabled ? { players: [{ puuid: 'p1', summonerId: 111 }], info: () => ready(55) } : null)
+    getScores: () =>
+      enabled
+        ? { players: [{ puuid: 'p1', summonerId: 111 }], info: () => ({ state: 'ready', rating: { rating: 55, items: { damage: 60 } } }) }
+        : null
   })
-  assert.equal(typeof scoresOf(a.info)[0].getAttribute('title'), 'string')
+  assert.equal(scoresOf(a.info)[0].getAttribute('title'), null)
+  assert.equal(cardOf(scoresOf(a.info)[0]).rating, 55)
   enabled = false
   s.tick()
   assert.equal(scoresOf(a.info).length, 0)

@@ -16,6 +16,7 @@ import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearch
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
 import { createChampionStyles } from './champion-style.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
+import { startRatingCard } from './rating-card.js'
 import { startDragGuard } from './window-drag.js'
 import { startLegacyGuard } from './legacy-guard.js'
 import { checkForUpdate } from './update-check.js'
@@ -280,27 +281,6 @@ export function escapeHtml(text) {
 
 // Average rating of a team, or null unless every member has a ready rating (see balance.js).
 export { teamAverageOf }
-
-const ITEM_LABEL_KEYS = [
-  ['damage', 'itemDamage'],
-  ['kp', 'itemKp'],
-  ['taken', 'itemTaken'],
-  ['cc', 'itemCc'],
-  ['protect', 'itemProtect'],
-  ['win', 'itemWin'],
-  ['structures', 'itemStructures'],
-  ['minions', 'itemMinions']
-]
-
-export function ratingTitle(rating) {
-  const items = rating.items || {}
-  const parts = ITEM_LABEL_KEYS.filter(([key]) => items[key] !== undefined).map(
-    ([key, labelKey]) => `${t(labelKey)} ${Math.round(items[key])}`
-  )
-  if (!parts.length) return ''
-  if (Number.isFinite(rating.count)) parts.unshift(t('ratingGames', { n: rating.count }))
-  return parts.join(' · ')
-}
 
 export function cryptoRandom() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
@@ -1201,6 +1181,12 @@ export function load() {
       })
     } catch (e) {
       console.warn('[lobby-buddy] lobby badges start failed', e)
+    }
+    try {
+      // The hover card of the badges and the custom lobby scores.
+      startRatingCard({ doc: document, win: window })
+    } catch (e) {
+      console.warn('[lobby-buddy] rating card start failed', e)
     }
     settings.onChange((key, value) => {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)

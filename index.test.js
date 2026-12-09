@@ -26,7 +26,6 @@ import {
   notifyIgnored,
   notifyUpdate,
   notifyAutoStatus,
-  ratingTitle,
   reattach,
   pendingMoves,
   wrongTeamPlayers,
@@ -823,13 +822,6 @@ test('buildPreviewView keeps the #tag only for a shared game name', () => {
   const names = { a: 'Me#1', b: 'Bob#1', s: 'Me#2' }
   const view = buildPreviewView({ blue: ['a'], red: ['b'] }, () => undefined, id => names[id], roster, 0)
   assert.deepEqual([view.teams[0].players[0].name, view.teams[1].players[0].name], ['Me#1', 'Bob'])
-})
-
-test('ratingTitle lists the item scores', () => {
-  assert.equal(
-    ratingTitle(readyInfo(58).rating),
-    '20 场 · 输出 62 · 参团 55 · 承伤 48 · 控制 50 · 保护 50 · 胜负 60 · 推塔 41 · 补刀 70'
-  )
 })
 
 test('notifyAutoStatus toasts the auto switch status by kind and says nothing for null', () => {

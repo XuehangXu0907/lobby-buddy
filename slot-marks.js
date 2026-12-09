@@ -4,6 +4,7 @@
 
 import { reattach } from './index.js'
 import { badgeView } from './lobby-badges.js'
+import { cardSignature, setCard } from './rating-card.js'
 import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
@@ -171,11 +172,11 @@ function markColumn(doc, column, names) {
   }
 }
 
-const scoreSig = v => [v.text, v.tone || '', v.title, v.note].join('')
+const scoreSig = v => [v.text, v.tone || '', cardSignature(v.card), v.note].join('')
 
 function writeScore(doc, score, view) {
   score.setAttribute('data-sig', scoreSig(view))
-  score.setAttribute('title', view.title)
+  setCard(score, view.card)
   while (score.firstChild) score.removeChild(score.firstChild)
   const main = doc.createElement('span')
   main.style.color = view.tone ? TONE_COLORS[view.tone] : DIM_COLOR
@@ -194,8 +195,9 @@ function writeScore(doc, score, view) {
 
 // Keeps exactly one score right after the name of every seated player the
 // row shows (see assignRows); no other row keeps one. players is
-// [{ puuid, summonerId }]; getInfo(puuid) is the ratings entry.
-function scoreColumn(doc, column, players, getInfo, match) {
+// [{ puuid, summonerId }]; getInfo(puuid) is the ratings entry; typeOf(championId)
+// the attack type, for the hover card's play style.
+function scoreColumn(doc, column, players, getInfo, typeOf, match) {
   for (const row of Array.from(column.querySelectorAll(ROW))) {
     const scores = Array.from(row.querySelectorAll('.' + SCORE_CLASS))
     const player = match(row, players)
@@ -205,7 +207,7 @@ function scoreColumn(doc, column, players, getInfo, match) {
       removeAll(scores)
       continue
     }
-    const view = badgeView(getInfo(player.puuid), { bare: true })
+    const view = badgeView(getInfo(player.puuid), { bare: true, typeOf })
     if (
       scores.length === 1 &&
       scores[0].getAttribute('data-sig') === scoreSig(view) &&
@@ -408,7 +410,7 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong, getRos
         const teamIds = seats ? seats.filter(Boolean).map(seat => seat.puuid) : null
         if (marks) markColumn(doc, column, marks[i === 0 ? 'team1' : 'team2'] || [])
         if (scores) {
-          scoreColumn(doc, column, scores.players || [], scores.info, match)
+          scoreColumn(doc, column, scores.players || [], scores.info, scores.type, match)
           avgColumn(doc, column, scores.players || [], scores.info, teamIds)
           metaColumn(doc, column, scores.players || [], scores.info, scores.type, match)
         }

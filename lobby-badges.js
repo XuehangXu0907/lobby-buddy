@@ -4,10 +4,11 @@
 // is the DOM glue and touches nothing at import time. Placement idea only: the
 // markup and styling here are our own.
 
-import { reattach, ratingTitle } from './index.js'
+import { reattach } from './index.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
-import { playerMeta, metaTitleLines } from './champion-style.js'
+import { playerMeta } from './champion-style.js'
+import { cardView, cardSignature, setCard } from './rating-card.js'
 
 export const BADGE_CLASS = 'rs-lobby-badge'
 export const BADGE_STYLE_ID = 'lobby-buddy-badges-style'
@@ -37,15 +38,16 @@ const BADGE_CSS =
 const BANNER = 'lol-regalia-parties-v2-element'
 const IDENTITY = '.player-identity-container'
 
-// The view of one rating info: { text, tone, title, note, label, parts }. tone
-// is 'high' | 'mid' | 'low' | null; note is a dim extra text ('' when none);
-// label is the small word before the number ('' for states without a rating);
-// parts is what follows the number: [{ label: 'KDA' | '', value }] (KDA, then
-// the play style), only the known ones. 50 is the team-relative average.
-// bare is the row score: just the number, no label, parts or extra tooltip.
+// The view of one rating info: { text, tone, card, note, label, parts }. tone
+// is 'high' | 'mid' | 'low' | null; card is the hover card (see
+// rating-card.js), null when there is none; note is a dim extra text ('' when
+// none); label is the small word before the number ('' for states without a
+// rating); parts is what follows the number: [{ label: 'KDA' | '', value }]
+// (KDA, then the play style), only the known ones. 50 is the team-relative
+// average. bare is the row score: just the number, no label or parts.
 // typeOf(championId) is the loaded attack type, for the play style.
 export function badgeView(info, { bare = false, typeOf } = {}) {
-  const plain = text => ({ text, tone: null, title: '', note: '', label: '', parts: [] })
+  const plain = text => ({ text, tone: null, card: null, note: '', label: '', parts: [] })
   if (!info || info.state === 'loading') return plain('…')
   if (info.state === 'failed') return plain(t('noRating'))
   if (info.state !== 'ready' || !info.rating) return plain('…')
@@ -55,7 +57,7 @@ export function badgeView(info, { bare = false, typeOf } = {}) {
   const view = {
     text: String(rating),
     tone: rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low',
-    title: ratingTitle(rt),
+    card: cardView(info, typeOf),
     note: rt.mark === 'few' ? t('fewGames') : '',
     label: '',
     parts: []
@@ -65,16 +67,17 @@ export function badgeView(info, { bare = false, typeOf } = {}) {
   view.label = t('ratingShort')
   if (meta.kda !== null) view.parts.push({ label: t('kdaLabel'), value: meta.kda })
   if (meta.styleText) view.parts.push({ label: '', value: meta.styleText })
-  view.title = [view.title, ...metaTitleLines(info, typeOf)].filter(Boolean).join('\n')
   return view
 }
 
 const signature = v =>
-  [v.text, v.tone || '', v.title, v.note, v.label, ...v.parts.map(p => p.label + '\u0002' + p.value)].join('\u0001')
+  [v.text, v.tone || '', cardSignature(v.card), v.note, v.label, ...v.parts.map(p => p.label + '\u0002' + p.value)].join(
+    '\u0001'
+  )
 
 function writeBadge(doc, badge, view) {
   badge.setAttribute('data-sig', signature(view))
-  badge.setAttribute('title', view.title)
+  setCard(badge, view.card)
   while (badge.firstChild) badge.removeChild(badge.firstChild)
   const add = (className, text) => {
     const el = doc.createElement('span')

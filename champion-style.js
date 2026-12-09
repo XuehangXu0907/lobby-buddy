@@ -44,23 +44,6 @@ export function playerMeta(info, typeOf) {
   }
 }
 
-// Tooltip lines for the KDA and the play style; [] when nothing is known.
-export function metaTitleLines(info, typeOf) {
-  const rt = info && info.state === 'ready' ? info.rating : null
-  const lines = []
-  if (rt && rt.kda && rt.kda.games > 0) {
-    const g = rt.kda.games
-    const avg = n => (n / g).toFixed(1)
-    lines.push(t('kdaTitle', { k: avg(rt.kda.kills), d: avg(rt.kda.deaths), a: avg(rt.kda.assists) }))
-  }
-  const meta = playerMeta(info, typeOf)
-  if (meta.style) {
-    const front = Math.round(meta.meleeShare * 100)
-    lines.push(t('styleTitle', { front, ranged: 100 - front, n: meta.known }))
-  }
-  return lines
-}
-
 const CHAMPION_PATH = id => `/lol-game-data/assets/v1/champions/${id}.json`
 
 // Pengu's DataStore keeps the id -> type table, so later client starts read no champion files.

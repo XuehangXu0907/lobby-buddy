@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { playStyle, createChampionStyles, playerMeta, metaTitleLines, TYPES_KEY, LEGACY_TYPES_KEY } from './champion-style.js'
+import { playStyle, createChampionStyles, playerMeta, TYPES_KEY, LEGACY_TYPES_KEY } from './champion-style.js'
 import { setLanguage, t } from './i18n.js'
 
 const typeOf = table => id => table[id]
@@ -81,26 +81,22 @@ test('createChampionStyles keeps at most the given number of reads open', async 
 
 const info = (kda, champions) => ({ state: 'ready', rating: { rating: 55, kda, champions } })
 
-test('playerMeta and metaTitleLines: kda with one decimal, style word, localized tooltip', () => {
+test('playerMeta: kda with one decimal, localized style word', () => {
   const type = typeOf({ 1: 'melee', 2: 'ranged' })
   const entry = info({ kills: 20, deaths: 10, assists: 14, games: 4 }, { 1: 3, 2: 1 })
   setLanguage('en')
   const meta = playerMeta(entry, type)
   assert.equal(meta.kda, '3.4')
   assert.deepEqual([meta.style, meta.styleText], ['front', 'Frontline'])
-  assert.deepEqual(metaTitleLines(entry, type), ['KDA 5.0 / 2.5 / 3.5 (avg per game)', 'Frontline 75% · Ranged 25% (4 games)'])
   setLanguage('zh-Hans')
   assert.equal(playerMeta(entry, type).styleText, '前排')
-  assert.deepEqual(metaTitleLines(entry, type), ['场均 KDA 5.0 / 2.5 / 3.5', '前排 75% · 远程 25%（4 场）'])
   setLanguage('zh-Hant')
   assert.equal(playerMeta(entry, typeOf({ 1: 'ranged', 2: 'ranged' })).styleText, '遠程')
   setLanguage('en')
   const unknown = playerMeta(entry, () => undefined)
   assert.deepEqual([unknown.kda, unknown.style, unknown.styleText], ['3.4', null, null])
-  assert.deepEqual(metaTitleLines(entry, () => undefined), ['KDA 5.0 / 2.5 / 3.5 (avg per game)'])
   for (const none of [undefined, { state: 'loading' }, { state: 'ready', rating: { kda: { games: 0 }, champions: {} } }]) {
     assert.deepEqual([playerMeta(none).kda, playerMeta(none).style], [null, null])
-    assert.deepEqual(metaTitleLines(none), [])
   }
 })
 
