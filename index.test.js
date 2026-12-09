@@ -104,6 +104,17 @@ test('readRoster splits teams and drops bots', () => {
   assert.equal(first.fallbackName, 'internal1')
 })
 
+test('readRoster keeps each team in seat order, a bot seat as null', () => {
+  const lobby = makeLobby()
+  lobby.gameConfig.customTeam200.splice(2)
+  lobby.gameConfig.customTeam200.splice(1, 0, member(21, 200, { isBot: true }))
+  const roster = readRoster(lobby)
+  assert.deepEqual(roster.seats.blue.map(p => p && p.puuid), roster.players.filter(p => p.team === 'blue').map(p => p.puuid))
+  assert.equal(roster.seats.red.length, 3)
+  assert.equal(roster.seats.red[1], null)
+  assert.deepEqual([roster.seats.red[0].puuid, roster.seats.red[2].puuid], roster.players.filter(p => p.team === 'red').map(p => p.puuid))
+})
+
 test('readRoster counts bots per side and reads the team size', () => {
   const lobby = makeLobby()
   lobby.gameConfig.customTeam200.splice(3)

@@ -8,6 +8,7 @@ import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
 import { teamAverageOf } from './balance.js'
+import { foldName } from './text-clean.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
 export const MARK_STYLE_ID = 'lobby-buddy-marks-style'
@@ -55,50 +56,58 @@ function shortName(name) {
 const rowIdOf = row => (row.id === undefined || row.id === null ? '' : String(row.id))
 const idOf = p => (p && p.summonerId !== undefined && p.summonerId !== null ? String(p.summonerId) : '')
 
-// The puuid of the member a seated row shows, or null. The client reuses a row
-// element for another player without changing its id (on 2026-12-09 both Team 2
-// rows carried one player's id, so the right player showed the other's rating,
-// KDA and wrong-team tag). The displayed name decides when it names exactly one
-// member; the id (summonerId) settles a name several members share or a name not
-// loaded yet. An id whose member has another known name is stale: no match.
-// roster is { players: [{ puuid, summonerId }], nameOf(puuid) } ('' = unknown).
-function rowPuuid(row, roster) {
-  const id = rowIdOf(row)
-  const nameEl = row.querySelector(NAME)
-  const shown = nameEl && nameEl.textContent ? String(nameEl.textContent).trim() : ''
-  const fullOf = p => {
-    const name = roster.nameOf(p.puuid)
-    return name ? String(name) : ''
-  }
-  const named = p => {
-    const full = fullOf(p)
-    return full !== '' && (full === shown || shortName(full) === shown)
-  }
-  if (shown) {
-    const hits = roster.players.filter(named)
-    if (hits.length === 1) return hits[0].puuid
-    if (hits.length > 1) {
-      const byId = hits.find(p => idOf(p) === id)
-      return byId ? byId.puuid : null
+// Which member each seated row of one team shows, worked out for the whole team
+// at once on every tick from the lobby's own team list, never from a row's
+// element id: the client reuses a row element for another player without
+// changing its id (on 2026-12-09 both Team 2 rows carried one player's id, so
+// the player who sat right showed the other's rating, KDA and wrong-team tag).
+// seats is the team in seat order, { puuid } per player and null per bot;
+// nameOf(puuid) is the full name or '' while unknown. A row whose displayed
+// name names exactly one of the team's members gets that member; the other rows
+// take the remaining seats in order. Returns Map(row -> puuid), bots left out.
+export function assignRows(rows, seats, nameOf) {
+  const names = seats.map(seat => {
+    const full = seat ? nameOf(seat.puuid) : ''
+    return full ? { full: foldName(full), short: foldName(shortName(full)) } : null
+  })
+  const taken = new Set()
+  const assigned = new Map()
+  const pending = []
+  for (const row of rows) {
+    const el = row.querySelector(NAME)
+    const shown = foldName(el ? el.textContent : '')
+    const hits = shown
+      ? names.map((n, i) => i).filter(i => !taken.has(i) && names[i] && (names[i].full === shown || names[i].short === shown))
+      : []
+    if (hits.length === 1) {
+      taken.add(hits[0])
+      assigned.set(row, seats[hits[0]].puuid)
+    } else {
+      pending.push(row)
     }
   }
-  const byId = id ? roster.players.find(p => idOf(p) === id) : null
-  if (!byId) return null
-  if (shown && fullOf(byId) !== '' && !named(byId)) return null
-  return byId.puuid
+  let next = 0
+  for (const row of pending) {
+    while (next < seats.length && taken.has(next)) next++
+    if (next >= seats.length) break
+    taken.add(next)
+    if (seats[next]) assigned.set(row, seats[next].puuid)
+    next++
+  }
+  return assigned
 }
 
-// match(row, list) finds the list entry (by puuid, or by summonerId when no
-// roster is given) of the member the row shows.
-function rowMatcher(roster) {
-  if (!roster || !Array.isArray(roster.players) || typeof roster.nameOf !== 'function') {
+// match(row, list) finds the list entry of the member a row shows: by the
+// team's assignment (puuid) when there is one, else by the row id (summonerId).
+function rowMatcher(assigned) {
+  if (!assigned) {
     return (row, list) => {
       const id = rowIdOf(row)
       return id ? list.find(p => idOf(p) === id) || null : null
     }
   }
   return (row, list) => {
-    const puuid = rowPuuid(row, roster)
+    const puuid = assigned.get(row)
     return puuid ? list.find(p => p.puuid === puuid) || null : null
   }
 }
@@ -177,7 +186,7 @@ function writeScore(doc, score, view) {
 }
 
 // Keeps exactly one score right after the name of every seated player the
-// row shows (see rowPuuid); no other row keeps one. players is
+// row shows (see assignRows); no other row keeps one. players is
 // [{ puuid, summonerId }]; getInfo(puuid) is the ratings entry.
 function scoreColumn(doc, column, players, getInfo, match) {
   for (const row of Array.from(column.querySelectorAll(ROW))) {
@@ -209,13 +218,13 @@ function scoreColumn(doc, column, players, getInfo, match) {
 
 const toneOf = rating => (rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low')
 
-// The rounded mean rating of the seated players of a column (rows matched like
-// the row scores; roster as in rowPuuid, optional), by the same rule as the
-// preview and the chat lines: null unless every one of them has a ready rating
-// (a player with no games counts as the neutral rating), and null when none is
-// seated.
-export function columnAverage(column, players, getInfo, roster = null) {
-  const match = rowMatcher(roster)
+// The rounded mean rating of the seated players of a column (rows matched by
+// summonerId; the plugin itself uses the team list, see avgColumn), by the same
+// rule as the preview and the chat lines: null unless every one of them has a
+// ready rating (a player with no games counts as the neutral rating), and null
+// when none is seated.
+export function columnAverage(column, players, getInfo) {
+  const match = rowMatcher(null)
   const ids = []
   for (const row of Array.from(column.querySelectorAll(ROW))) {
     if (row.querySelector(PLACEHOLDER)) continue
@@ -226,12 +235,13 @@ export function columnAverage(column, players, getInfo, roster = null) {
 }
 
 // Keeps one "AVG n" span at the end of the column's header (TEAM 1 / TEAM 2),
-// or none when the column has no ready rating.
-function avgColumn(doc, column, players, getInfo, roster) {
+// or none when the column has no ready rating. teamIds (the team's players
+// from the lobby's team list) decide when given, else the rows do.
+function avgColumn(doc, column, players, getInfo, teamIds) {
   const header = column.querySelector(HEADER)
   if (!header) return
   const spans = Array.from(header.querySelectorAll('.' + AVG_CLASS))
-  const avg = columnAverage(column, players, getInfo, roster)
+  const avg = teamIds ? teamAverageOf(teamIds, getInfo) : columnAverage(column, players, getInfo)
   if (avg === null) {
     removeAll(spans)
     return
@@ -347,9 +357,9 @@ function wrongColumn(doc, column, wrong, match) {
 // (type optional: the loaded attack type) or null
 // (no ratings for this lobby); it is optional. getWrong() returns
 // [{ puuid, summonerId, team }] of misplaced seated players or null; also
-// optional. getRoster() returns { players: [{ puuid, summonerId }],
-// nameOf(puuid) } or null; with it rows are matched by their displayed name
-// first (see rowPuuid), without it by id only.
+// optional. getRoster() returns { seats: { blue, red }, nameOf(puuid) } or
+// null; with it each team's rows are worked out together (see assignRows),
+// without it rows are matched by their id.
 export function startSlotMarks({ doc, win, getMarks, getScores, getWrong, getRoster }) {
   let style = null
   const sweep = () => removeAll(doc.querySelectorAll('.' + MARK_CLASS))
@@ -381,14 +391,18 @@ export function startSlotMarks({ doc, win, getMarks, getScores, getWrong, getRos
       if (!wrong || !wrong.length) sweepWrong()
       if (!lobby || (!marks && !scores && !wrong)) return
       const roster = getRoster ? getRoster() : null
-      const match = rowMatcher(roster)
+      const teams = roster && roster.seats && typeof roster.nameOf === 'function' ? roster : null
       COLUMNS.forEach((selector, i) => {
         const column = lobby.querySelector(selector)
         if (!column) return
+        const seats = teams ? teams.seats[i === 0 ? 'blue' : 'red'] || [] : null
+        const rows = Array.from(column.querySelectorAll(ROW)).filter(row => !row.querySelector(PLACEHOLDER))
+        const match = rowMatcher(seats ? assignRows(rows, seats, teams.nameOf) : null)
+        const teamIds = seats ? seats.filter(Boolean).map(seat => seat.puuid) : null
         if (marks) markColumn(doc, column, marks[i === 0 ? 'team1' : 'team2'] || [])
         if (scores) {
           scoreColumn(doc, column, scores.players || [], scores.info, match)
-          avgColumn(doc, column, scores.players || [], scores.info, roster)
+          avgColumn(doc, column, scores.players || [], scores.info, teamIds)
           metaColumn(doc, column, scores.players || [], scores.info, scores.type, match)
         }
         if (wrong && wrong.length) wrongColumn(doc, column, wrong, match)

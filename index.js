@@ -40,9 +40,13 @@ export function readRoster(lobby) {
   const humans = (list, team) =>
     (list || []).filter(m => !m.isBot).map(m => toPlayer(m, team))
   const bots = list => (list || []).filter(m => m.isBot).length
+  const seatsOf = (list, team) => (list || []).map(m => (m.isBot ? null : toPlayer(m, team)))
   return {
     lobbyKey: lobby.partyId,
     players: [...humans(config.customTeam100, 'blue'), ...humans(config.customTeam200, 'red')],
+    // Each team in seat order with a bot seat as null: the custom lobby rows show
+    // the members in this order.
+    seats: { blue: seatsOf(config.customTeam100, 'blue'), red: seatsOf(config.customTeam200, 'red') },
     spectators: humans(config.customSpectators, 'spectator'),
     bots: { blue: bots(config.customTeam100), red: bots(config.customTeam200) },
     teamSize: config.maxTeamSize || 5
@@ -1171,7 +1175,7 @@ export function load() {
               }
             : null,
         getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null),
-        getRoster: () => (roster ? { players: roster.players, nameOf: knownName } : null)
+        getRoster: () => (roster && roster.seats ? { seats: roster.seats, nameOf: knownName } : null)
       })
     } catch (e) {
       console.warn('[lobby-buddy] slot marks start failed', e)

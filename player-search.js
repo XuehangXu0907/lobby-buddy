@@ -10,6 +10,7 @@ import { t } from './i18n.js'
 import { BUTTON_FONT, GEAR_GAP, ROW_HEIGHT } from './action-buttons.js'
 import { PREVIEW_GAP, TONE_COLORS } from './shuffle-preview.js'
 import { badgeView } from './lobby-badges.js'
+import { INVISIBLE, ODD_SPACES } from './text-clean.js'
 
 export const SEARCH_ID = 'lobby-buddy-search'
 export const SEARCH_STYLE_ID = 'lobby-buddy-search-style'
@@ -31,12 +32,6 @@ const DIM_COLOR = '#a09b8c'
 const ERROR_COLOR = '#e84057'
 const BODY_FONT = 'var(--font-body, "LoL Body", sans-serif)'
 const LINE = 'rgba(120,90,40,.45)'
-
-// Zero-width and bidirectional marks, and the byte order mark.
-const INVISIBLE = /[​-‏‪-‮⁠-⁩﻿]/g
-
-// No-break, en/em/thin and other fixed-width spaces, narrow and medium mathematical spaces, ideographic space.
-const ODD_SPACES = /[  -   　]/g
 
 // { gameName, tagLine } from pasted text, or null when it is not Name#TAG.
 export function parseRiotId(text) {
