@@ -84,7 +84,7 @@ test('createChampionNames reads the list once and retries after a failure', asyn
     calls += 1
     assert.equal(path, '/lol-game-data/assets/v1/champion-summary.json')
     if (fail) return { ok: false, status: 500 }
-    return { ok: true, json: async () => [{ id: -1, name: 'None' }, { id: 103, name: 'Ahri' }, { id: 7, name: 'LeBlanc' }] }
+    return { ok: true, json: async () => [{ id: -1, name: 'None' }, { id: 103, name: 'Ahri', alias: 'Ahri' }, { id: 7, name: 'LeBlanc', alias: 'Leblanc' }] }
   }
   const names = createChampionNames({ fetchFn })
   assert.equal(await names.load(), false)
@@ -95,6 +95,9 @@ test('createChampionNames reads the list once and retries after a failure', asyn
   assert.equal(calls, 2)
   assert.equal(names.get('103'), 'Ahri')
   assert.equal(names.get(-1), undefined)
+  assert.equal(names.idOf('LEBLANC'), 7)
+  assert.equal(names.idOf('ahri'), 103)
+  assert.equal(names.idOf('None'), undefined)
   assert.equal(await names.load(), true)
   assert.equal(calls, 2)
 })

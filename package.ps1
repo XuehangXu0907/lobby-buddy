@@ -27,8 +27,9 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("lobby-buddy-" + [guid]::NewGuid(
 $pluginDir = Join-Path $stage 'lobby-buddy'
 try {
     New-Item -ItemType Directory -Force $pluginDir | Out-Null
+    # winrates.local.js holds Hexdata's table for this computer only: never packaged.
     Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.js' -File |
-        Where-Object { $_.Name -notlike '*.test.js' } |
+        Where-Object { $_.Name -notlike '*.test.js' -and $_.Name -notlike '*.local.js' } |
         ForEach-Object { Copy-Item $_.FullName (Join-Path $pluginDir $_.Name) }
     # The installer travels with the plugin so a friend can update from the plugin folder.
     foreach ($name in 'install-update.cmd', 'install-update.ps1') {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BUTTON_ID as BUTTON_ID_FOR_TEST, POPOVER_ID } from './settings-ui.js'
 import { ACTIONS_ID } from './action-buttons.js'
 import { PREVIEW_ID, PREVIEW_CLOSE_ID } from './shuffle-preview.js'
-import { ratingsShown } from './index.js'
+import { ratingsShown, isMayhemFlow } from './index.js'
 import { verifyLine } from './post-code.js'
 import {
   init,
@@ -1125,4 +1125,11 @@ test('isInvited: an invite counts for 15 s, then the button offers Invite again'
   assert.equal(isInvited(invited, 'p', 1000 + INVITED_MS), false)
   assert.equal(isInvited(invited, 'other', 1000), false)
   assert.equal(INVITED_MS, 15000)
+})
+
+test('isMayhemFlow: an ARAM Mayhem game, matchmade or custom', () => {
+  assert.equal(isMayhemFlow({ gameData: { queue: { gameMode: 'KIWI' }, isCustomGame: true } }), true)
+  assert.equal(isMayhemFlow({ gameData: { queue: { gameMode: 'ARAM' } } }), false)
+  assert.equal(isMayhemFlow({ gameData: {} }), false)
+  assert.equal(isMayhemFlow(null), false)
 })

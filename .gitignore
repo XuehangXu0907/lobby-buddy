@@ -2,3 +2,5 @@
 release/
 node_modules/
 *.zip
+winrates.local.js
+winrates.local.js.tmp

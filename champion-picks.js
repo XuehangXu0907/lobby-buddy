@@ -80,10 +80,12 @@ export function picksView(info, nameOf = () => undefined) {
   return rows.length ? { rows } : null
 }
 
-// Champion names in the client's language, read once from its champion list.
+// Champion names in the client's language, read once from its champion list,
+// and each champion's id by its alias (case ignored; game asset paths use it).
 // load() never rejects; a failed read is tried again on the next load().
 export function createChampionNames({ fetchFn }) {
   const names = new Map()
+  const aliases = new Map()
   let loading = null
   let loaded = false
   async function read() {
@@ -93,6 +95,7 @@ export function createChampionNames({ fetchFn }) {
       const list = await response.json()
       for (const c of Array.isArray(list) ? list : []) {
         if (c && Number.isFinite(c.id) && c.id > 0 && typeof c.name === 'string') names.set(c.id, c.name)
+        if (c && Number.isFinite(c.id) && c.id > 0 && typeof c.alias === 'string') aliases.set(c.alias.toLowerCase(), c.id)
       }
       loaded = names.size > 0
     } catch (e) {
@@ -105,5 +108,5 @@ export function createChampionNames({ fetchFn }) {
     if (!loading) loading = read().finally(() => (loading = null))
     return loading
   }
-  return { load, get: id => names.get(Number(id)) }
+  return { load, get: id => names.get(Number(id)), idOf: alias => aliases.get(String(alias).toLowerCase()) }
 }

@@ -14,6 +14,7 @@ import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
 import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
 import { startPlayerSearch, parseRiotId, lookupPlayer, invitePlayer, buildSearchView, SEARCH_ID, SEARCH_INLINE_ID } from './player-search.js'
 import { badgeView, startLobbyBadges } from './lobby-badges.js'
+import { startChampSelectRates } from './champ-select-rates.js'
 import { createChampionStyles } from './champion-style.js'
 import { createChampionNames } from './champion-picks.js'
 import { startSlotMarks, slotMarks } from './slot-marks.js'
@@ -295,6 +296,7 @@ export function cryptoRandom() {
 const NO_LOBBY = Symbol('no-lobby')
 const LOBBY_PATH = '/lol-lobby/v2/lobby'
 const PHASE_PATH = '/lol-gameflow/v1/gameflow-phase'
+const FLOW_PATH = '/lol-gameflow/v1/session'
 const CHAT_PATH = '/lol-chat/v1/conversations'
 
 let roster = null
@@ -816,6 +818,20 @@ let championStyles = null
 let championNames = null
 let badgeKey = null
 let badges = null
+// Champion select: whether this one is an ARAM Mayhem game (null until read,
+// 'reading', 'mayhem' or 'other'), Hexdata's win and pick rates when this
+// computer has them (winrates.local.js), and their glue.
+let csMode = null
+let csSeq = 0
+let championRates = null
+let csRates = null
+
+// Whether a gameflow session is an ARAM Mayhem game (matchmade or custom).
+export function isMayhemFlow(flow) {
+  const data = flow && flow.gameData
+  const queue = data && data.queue
+  return !!(queue && queue.gameMode === 'KIWI')
+}
 
 // The rating overlays (badges, row scores, team averages) can be switched off;
 // the shuffle preview always shows them.
@@ -1033,14 +1049,64 @@ function onAction(name) {
   else if (name === 'find' && searchPopup) searchPopup.toggle()
 }
 
+function onPhase(value) {
+  phase = typeof value === 'string' ? value : null
+  followChampSelect()
+  render()
+}
+
+async function readJson(path) {
+  try {
+    const res = await fetchWithTimeout(10000)(path)
+    return res.ok ? await res.json() : null
+  } catch (e) {
+    return null
+  }
+}
+
+// Entering champion select reads whether it is a Mayhem game, whose rates
+// then show; leaving it takes them away.
+function followChampSelect() {
+  if (phase !== 'ChampSelect') {
+    csSeq++
+    csMode = null
+    if (csRates) csRates.tick()
+    return
+  }
+  if (csMode !== null) return
+  csMode = 'reading'
+  const seq = ++csSeq
+  readJson(FLOW_PATH)
+    .then(flow => {
+      if (seq !== csSeq) return
+      csMode = isMayhemFlow(flow) ? 'mayhem' : 'other'
+      // The hover cards name the champions, and the pick cards are found by alias.
+      if (csMode === 'mayhem' && championRates && championNames) {
+        championNames.load().then(ok => ok && csRates && csRates.tick())
+      }
+      if (csRates) csRates.tick()
+    })
+    .catch(e => console.warn('[lobby-buddy] champ select read failed', e))
+}
+
+// Hexdata's rates, when tools/hexdata-rates.mjs has written them on this
+// computer; the file is never shared, so most installs have none.
+async function loadChampionRates() {
+  try {
+    const mod = await import('./winrates.local.js')
+    const data = mod && mod.default
+    championRates = data && data.champions ? data : null
+  } catch (e) {
+    championRates = null
+  }
+  if (championRates && csMode === 'mayhem' && championNames) championNames.load().then(() => csRates && csRates.tick())
+  if (csRates) csRates.tick()
+}
+
 async function fetchInitialPhase() {
   try {
     const res = await fetch(PHASE_PATH)
-    if (res.ok && !sawPhaseEvent) {
-      const value = await res.json()
-      phase = typeof value === 'string' ? value : null
-      render()
-    }
+    if (res.ok && !sawPhaseEvent) onPhase(await res.json())
   } catch (e) {
     console.warn('[lobby-buddy] phase fetch failed', e)
   }
@@ -1087,8 +1153,7 @@ export function init(context) {
         const value = eventPayload(event, PHASE_PATH)
         if (value === undefined) return
         sawPhaseEvent = true
-        phase = typeof value === 'string' ? value : null
-        render()
+        onPhase(value)
       } catch (e) {
         console.warn('[lobby-buddy] phase event failed', e)
       }
@@ -1187,6 +1252,19 @@ export function load() {
       })
     } catch (e) {
       console.warn('[lobby-buddy] lobby badges start failed', e)
+    }
+    try {
+      csRates = startChampSelectRates({
+        doc: document,
+        win: window,
+        getData: () => championRates,
+        isOn: () => phase === 'ChampSelect' && csMode === 'mayhem',
+        getName: id => (championNames ? championNames.get(id) : undefined),
+        idOfAlias: alias => (championNames ? championNames.idOf(alias) : undefined)
+      })
+      loadChampionRates()
+    } catch (e) {
+      console.warn('[lobby-buddy] champion rates start failed', e)
     }
     try {
       // The hover card of the badges and the custom lobby scores.
