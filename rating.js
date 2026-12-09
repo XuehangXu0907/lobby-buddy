@@ -1,0 +1,111 @@
+// Pure rating logic for the room shuffle plugin: scores a player from their
+// recent ARAM Mayhem games. Must not touch window, document or fetch.
+
+export const WEIGHTS = {
+  damage: 0.18,
+  kp: 0.22,
+  taken: 0.15,
+  cc: 0.15,
+  protect: 0.1,
+  win: 0.1,
+  structures: 0.05,
+  minions: 0.05
+}
+export const MAYHEM_MODE = 'KIWI'
+export const RATING_GAMES = 50
+export const HALF_LIFE_GAMES = 20
+export const MIN_GAMES = 5
+export const NEUTRAL = 50
+
+const MIN_DURATION = 300
+const KEYS = Object.keys(WEIGHTS)
+
+const finite = value => typeof value === 'number' && Number.isFinite(value)
+
+export function itemScore(value, teamAverage) {
+  if (!finite(value) || !finite(teamAverage) || teamAverage <= 0) return NEUTRAL
+  return Math.min(value / teamAverage, 2) * 50
+}
+
+const sum = values => values.reduce((a, b) => a + b, 0)
+
+function protection(p) {
+  if (!finite(p.totalHealsOnTeammates) || !finite(p.totalDamageShieldedOnTeammates)) return NaN
+  return p.totalHealsOnTeammates + p.totalDamageShieldedOnTeammates
+}
+
+// Value of one figure for each teammate, as a function of the participant.
+const FIGURES = {
+  damage: p => p.totalDamageDealtToChampions,
+  taken: p => p.totalDamageTaken,
+  cc: p => p.timeCCingOthers,
+  protect: protection,
+  structures: p => p.damageDealtToBuildings,
+  minions: p => p.totalMinionsKilled
+}
+
+function teamMean(team, figure) {
+  const values = team.map(figure).filter(finite)
+  return values.length ? sum(values) / values.length : NaN
+}
+
+function ratioScore(team, player, figure) {
+  return itemScore(figure(player), teamMean(team, figure))
+}
+
+function participation(teamKills) {
+  return p => (finite(p.kills) && finite(p.assists) ? (p.kills + p.assists) / teamKills : NaN)
+}
+
+function killParticipationScore(team, player) {
+  const teamKills = sum(team.map(p => (finite(p.kills) ? p.kills : 0)))
+  if (teamKills === 0) return NEUTRAL
+  return ratioScore(team, player, participation(teamKills))
+}
+
+function isUsable(game, player) {
+  return (
+    game.gameMode === MAYHEM_MODE &&
+    !!player &&
+    !player.gameEndedInEarlySurrender &&
+    !player.teamEarlySurrendered &&
+    game.gameDuration >= MIN_DURATION
+  )
+}
+
+export function gameScore(game, puuid) {
+  const participants = (game && game.participants) || []
+  const player = participants.find(p => p.puuid === puuid)
+  if (!isUsable(game, player)) return null
+  const team = participants.filter(p => p.teamId === player.teamId)
+  const items = { kp: killParticipationScore(team, player), win: player.win ? 100 : 0 }
+  for (const [key, figure] of Object.entries(FIGURES)) {
+    items[key] = ratioScore(team, player, figure)
+  }
+  const score = sum(KEYS.map(key => items[key] * WEIGHTS[key]))
+  return { score, items }
+}
+
+function shrink(mean, count) {
+  return count >= MIN_GAMES ? mean : (count * mean + (MIN_GAMES - count) * NEUTRAL) / MIN_GAMES
+}
+
+export function playerRating(games, puuid) {
+  const scored = [...(games || [])]
+    .sort((a, b) => b.gameCreation - a.gameCreation)
+    .map(game => gameScore(game, puuid))
+    .filter(Boolean)
+    .slice(0, RATING_GAMES)
+  const count = scored.length
+  const weights = scored.map((_, i) => 0.5 ** (i / HALF_LIFE_GAMES))
+  const total = sum(weights)
+  const average = pick => (count ? sum(scored.map((s, i) => pick(s) * weights[i])) / total : NEUTRAL)
+  const items = {}
+  for (const key of KEYS) items[key] = shrink(average(s => s.items[key]), count)
+  return {
+    rating: shrink(average(s => s.score), count),
+    count,
+    items,
+    mark: count === 0 ? 'none' : count < MIN_GAMES ? 'few' : null
+  }
+}

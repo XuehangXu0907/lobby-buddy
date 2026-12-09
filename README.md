@@ -1,0 +1,34 @@
+# room-shuffle
+
+A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies, made for ARAM Mayhem nights with friends.
+
+- **Shuffle with a preview.** Splits the lobby into two teams balanced by a Mayhem rating, shows both teams under the buttons, and posts them to the lobby chat only when you press **Confirm**.
+- **Fewer repeat teammates.** Shuffles avoid pairs who were on the same team in your last two custom games.
+- **Signed team posts.** Every posted team line ends with a short code bound to the sender, the lobby and the names, so hand-typed or copied lines are ignored. After a valid post nobody can shuffle again for 20 seconds.
+- **On the client's own lists.** Empty seats show who should sit there, players on the wrong team are tagged, and seated players show their rating. **Remind** posts who still needs to move.
+- **Ratings in normal Mayhem lobbies** on each member's banner, with the breakdown on hover.
+- Optional tools (off by default): auto switch to your team from the chat plan, auto accept, decline after accept, ARAM free bench swap.
+- Text follows the client language (English, Simplified Chinese, Traditional Chinese).
+
+## Install
+
+1. Install [Pengu Loader](https://pengu.lol) 1.1 or newer.
+2. Download the latest `room-shuffle-v*.zip` from [Releases](https://github.com/XuehangXu0907/room-shuffle/releases), unzip it and double-click `room-shuffle\install-update.cmd`. It finds Pengu Loader and installs the newest release into its `plugins` folder.
+   Or copy the `room-shuffle` folder into `<Pengu Loader>\plugins` yourself.
+3. Restart the League client.
+
+To update, double-click `install-update.cmd` in `<Pengu Loader>\plugins\room-shuffle`. The plugin checks this repository's `version.json` at most once a day and tells you when a newer release exists. Everyone in a lobby should use the same version.
+
+## Rating
+
+Each player's last 50 ARAM Mayhem games (custom and matchmade), each item scored against their own team in that game (50 = team average, 100 = twice the average): kill participation 22%, damage to champions 18%, damage taken 15%, crowd control 15%, heals and shields on teammates 10%, win 10%, damage to structures 5%, minions 5%. Recent games weigh more (half weight every 20 games); fewer than 5 games pull the rating toward 50.
+
+## Development
+
+Plain ES modules, no build step. `node --test` runs the unit tests; `package.ps1` runs them and builds the release zip.
+
+The team-post code is a forgery check against hand-typed lines, not a secret: anyone who reads this code can compute it for messages from their own account.
+
+## License
+
+MIT. Not endorsed by Riot Games. League of Legends is a trademark of Riot Games, Inc. Client plugins are used at your own risk.

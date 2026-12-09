@@ -1,0 +1,203 @@
+// User-facing text in English, Simplified Chinese and Traditional Chinese.
+// The language follows the League client's locale; English is the fallback
+// for every other locale and for any missing key.
+
+export const LANGUAGES = ['en', 'zh-Hans', 'zh-Hant']
+
+const en = {
+  shuffle: 'Shuffle',
+  shuffleLocked: 'Shuffle {n}s',
+  toastShuffleLocked: 'Teams were just posted — shuffle again in {n}s',
+  confirm: 'Confirm',
+  remind: 'Remind',
+  previewTitle: 'Shuffle result',
+  previewAvg: 'avg {n}',
+  previewNote: 'Avoided teammates from the last {n} custom games',
+  previewDiscard: 'Discard',
+  reminderLine: 'Please move: {moves}',
+  reminderMove: '{name} → {team}',
+  wrongTeam: 'Wrong team',
+  wrongTeamTitle: 'Should be on {team}',
+  team1: 'Team 1',
+  team2: 'Team 2',
+  noRating: 'Unavailable',
+  noGames: 'No games',
+  fewGames: 'Few games',
+  ratingGames: '{n} games',
+  ratingLabel: 'Rating {n}',
+  itemDamage: 'Damage',
+  itemKp: 'KP',
+  itemTaken: 'Tanked',
+  itemCc: 'CC',
+  itemProtect: 'Protect',
+  itemWin: 'Wins',
+  itemStructures: 'Towers',
+  itemMinions: 'Minions',
+  toastNoChat: 'Lobby chat not found',
+  toastNoSignature: 'Cannot sign the teams yet, try again',
+  toastIgnoredPost: 'Ignored a team message without a valid code (typed by hand?)',
+  toastUpdate: 'Room shuffle {v} is available. Run install-update.cmd in the room-shuffle folder (or download it from GitHub).',
+  updateAvailable: '{v} available',
+  toastSendFailed: 'Send failed: {reason}',
+  toastSent: 'Sent to lobby chat',
+  autoMovedBlue: 'Auto switch: moved to Team 1',
+  autoMovedRed: 'Auto switch: moved to Team 2',
+  autoWaiting: 'Auto switch: waiting for a seat',
+  autoFailed: 'Auto switch: move failed',
+  unknownPlayer: 'Unknown player',
+  setBalance: 'Balance by rating',
+  setAutoSwitch: 'Auto switch sides',
+  setAutoAccept: 'Auto accept',
+  setDeclineAfterAccept: 'Decline after accept',
+  setBenchNoCooldown: 'ARAM free bench swap',
+  settingsTitle: 'Room shuffle settings',
+  chatTeam1: 'Team 1',
+  chatTeam2: 'Team 2',
+  chatAvg: ' avg {n}',
+  chatLine: '[{team}{avg}] {names}'
+}
+
+const zhHans = {
+  shuffle: '随机分队',
+  shuffleLocked: '随机分队 {n}s',
+  toastShuffleLocked: '刚发过分队，{n} 秒后才能再随机',
+  confirm: '确认',
+  remind: '提醒换边',
+  previewTitle: '随机结果',
+  previewAvg: '均分 {n}',
+  previewNote: '已避开最近 {n} 把自定义的队友',
+  previewDiscard: '放弃',
+  reminderLine: '请换边：{moves}',
+  reminderMove: '{name} 去{team}',
+  wrongTeam: '进错队',
+  wrongTeamTitle: '应该去{team}',
+  team1: '一队',
+  team2: '二队',
+  noRating: '查不到',
+  noGames: '暂无战绩',
+  fewGames: '场次太少',
+  ratingGames: '{n} 场',
+  ratingLabel: '评分 {n}',
+  itemDamage: '输出',
+  itemKp: '参团',
+  itemTaken: '承伤',
+  itemCc: '控制',
+  itemProtect: '保护',
+  itemWin: '胜负',
+  itemStructures: '推塔',
+  itemMinions: '补刀',
+  toastNoChat: '找不到房间聊天',
+  toastNoSignature: '暂时没法生成校验码，请再试一次',
+  toastIgnoredPost: '忽略了一条校验不通过的分队消息（可能是手打的）',
+  toastUpdate: '随机分队有新版本 {v}：运行 room-shuffle 文件夹里的 install-update.cmd，或到 GitHub 下载。',
+  updateAvailable: '有新版本 {v}',
+  toastSendFailed: '发送失败：{reason}',
+  toastSent: '已发到房间聊天',
+  autoMovedBlue: '自动换边：已换到一队',
+  autoMovedRed: '自动换边：已换到二队',
+  autoWaiting: '自动换边：等位置空出来',
+  autoFailed: '自动换边：没换成功',
+  unknownPlayer: '未知玩家',
+  setBalance: '按评分配平',
+  setAutoSwitch: '自动换边',
+  setAutoAccept: '自动接受对局',
+  setDeclineAfterAccept: '接受后还能拒绝',
+  setBenchNoCooldown: '大乱斗秒换英雄',
+  settingsTitle: '分队助手设置',
+  chatTeam1: '一队',
+  chatTeam2: '二队',
+  chatAvg: ' 均分{n}',
+  chatLine: '【{team}{avg}】{names}'
+}
+
+const zhHant = {
+  ...zhHans,
+  confirm: '確認',
+  remind: '提醒換邊',
+  previewTitle: '隨機結果',
+  previewNote: '已避開最近 {n} 把自訂的隊友',
+  previewDiscard: '放棄',
+  reminderLine: '請換邊：{moves}',
+  reminderMove: '{name} 去{team}',
+  wrongTeam: '進錯隊',
+  wrongTeamTitle: '應該去{team}',
+  shuffle: '隨機分隊',
+  shuffleLocked: '隨機分隊 {n}s',
+  toastShuffleLocked: '剛發過分隊，{n} 秒後才能再隨機',
+  team1: '一隊',
+  team2: '二隊',
+  noRating: '查不到',
+  noGames: '暫無戰績',
+  fewGames: '場次太少',
+  itemDamage: '輸出',
+  itemKp: '參團',
+  itemTaken: '承傷',
+  itemCc: '控制',
+  itemProtect: '保護',
+  itemWin: '勝負',
+  itemStructures: '推塔',
+  itemMinions: '補刀',
+  toastNoChat: '找不到房間聊天',
+  toastNoSignature: '暫時沒法產生校驗碼，請再試一次',
+  toastIgnoredPost: '忽略了一條校驗不通過的分隊訊息（可能是手打的）',
+  toastUpdate: '隨機分隊有新版本 {v}：執行 room-shuffle 資料夾裡的 install-update.cmd，或到 GitHub 下載。',
+  updateAvailable: '有新版本 {v}',
+  toastSendFailed: '發送失敗：{reason}',
+  toastSent: '已發到房間聊天',
+  autoMovedBlue: '自動換邊：已換到一隊',
+  autoMovedRed: '自動換邊：已換到二隊',
+  autoWaiting: '自動換邊：等位置空出來',
+  autoFailed: '自動換邊：沒換成功',
+  unknownPlayer: '未知玩家',
+  setBalance: '按評分配平',
+  setAutoSwitch: '自動換邊',
+  setAutoAccept: '自動接受對局',
+  setDeclineAfterAccept: '接受後還能拒絕',
+  setBenchNoCooldown: '大亂鬥秒換英雄',
+  settingsTitle: '分隊助手設定',
+  chatTeam1: '一隊',
+  chatTeam2: '二隊'
+}
+
+const TABLES = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant }
+
+// Maps a client locale (en_US, zh_TW, also a browser tag like zh-Hant) to one
+// of LANGUAGES. Anything unknown is English.
+export function pickLanguage(locale) {
+  const text = String(locale == null ? '' : locale).trim().replace(/-/g, '_').toLowerCase()
+  if (!text.startsWith('zh')) return 'en'
+  if (text.includes('hant') || text === 'zh_tw' || text === 'zh_hk') return 'zh-Hant'
+  return 'zh-Hans'
+}
+
+let current = 'en'
+const listeners = []
+
+export function getLanguage() {
+  return current
+}
+
+export function setLanguage(language) {
+  const next = LANGUAGES.includes(language) ? language : 'en'
+  if (next === current) return
+  current = next
+  for (const fn of listeners.slice()) {
+    try {
+      fn(current)
+    } catch (e) {
+      console.warn('[room-shuffle] language listener failed', e)
+    }
+  }
+}
+
+// Calls fn(language) whenever the language really changes.
+export function onLanguageChange(fn) {
+  listeners.push(fn)
+}
+
+// Text for a key in the current language; {name} placeholders take params.
+export function t(key, params) {
+  const text = TABLES[current][key] ?? en[key] ?? key
+  if (!params) return text
+  return text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
+}

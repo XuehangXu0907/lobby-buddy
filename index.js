@@ -1,0 +1,1004 @@
+// Pure, DOM-free logic for the room shuffle plugin.
+// Nothing here may touch window, document or fetch at module top level.
+
+import { blueCountOptions, teamAverage } from './balance.js'
+import { createRatings, recentCustomTeams } from './history.js'
+import { variedSplit, pairWeights, withSentSplits } from './variety.js'
+import { createSettings } from './settings.js'
+import { createAutoSwitch, parseTeamLine } from './autoswitch.js'
+import { signLine, newNonce } from './post-code.js'
+import { createShuffleLock, guardShuffle } from './shuffle-lock.js'
+import { startTools } from './tools.js'
+import { startSettingsButton, BUTTON_ID, POPOVER_ID } from './settings-ui.js'
+import { startActionButtons, ACTIONS_ID } from './action-buttons.js'
+import { startShufflePreview, PREVIEW_ID } from './shuffle-preview.js'
+import { badgeView } from './lobby-badges.js'
+import { startSlotMarks, slotMarks } from './slot-marks.js'
+import { startDragGuard } from './window-drag.js'
+import { checkForUpdate } from './update-check.js'
+import { t, pickLanguage, setLanguage, onLanguageChange } from './i18n.js'
+
+// Shown in the settings popover; package.ps1 names the release zip after it.
+export const VERSION = '1.2.0'
+
+function toPlayer(member, team) {
+  return {
+    puuid: member.puuid,
+    summonerId: member.summonerId,
+    team,
+    level: member.summonerLevel,
+    fallbackName: member.summonerName || member.summonerInternalName || ''
+  }
+}
+
+export function readRoster(lobby) {
+  const config = lobby && lobby.gameConfig
+  if (!config || config.isCustom !== true) return null
+  const humans = (list, team) =>
+    (list || []).filter(m => !m.isBot).map(m => toPlayer(m, team))
+  const bots = list => (list || []).filter(m => m.isBot).length
+  return {
+    lobbyKey: lobby.partyId,
+    players: [...humans(config.customTeam100, 'blue'), ...humans(config.customTeam200, 'red')],
+    spectators: humans(config.customSpectators, 'spectator'),
+    bots: { blue: bots(config.customTeam100), red: bots(config.customTeam200) },
+    teamSize: config.maxTeamSize || 5
+  }
+}
+
+// Shuffles the players into two teams. Bots stay where they are, so each side
+// gets as many players as evens out the team sizes, bots included, without
+// going past the seats the bots leave free. With an odd total a random side
+// gets the extra seat.
+export function shuffleTeams(puuids, random, seats = {}) {
+  const ids = [...puuids]
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+  }
+  const botCount = ((seats.bots && seats.bots.blue) || 0) + ((seats.bots && seats.bots.red) || 0)
+  const options = blueCountOptions(ids.length, seats)
+  // The extra seat goes to a random side; draw even if the options collapse.
+  const extraToBlue = (ids.length + botCount) % 2 === 1 && random() < 0.5
+  const blueCount = extraToBlue ? options[options.length - 1] : options[0]
+  return { blue: ids.slice(0, blueCount), red: ids.slice(blueCount) }
+}
+
+export function comparePlacement(players, result) {
+  const current = new Map()
+  for (const p of players) {
+    if (p.team === 'blue' || p.team === 'red') current.set(p.puuid, p.team)
+  }
+  const wanted = new Map()
+  for (const id of result.blue) wanted.set(id, 'blue')
+  for (const id of result.red) wanted.set(id, 'red')
+
+  const outdated =
+    current.size !== wanted.size || [...wanted.keys()].some(id => !current.has(id))
+  const status = {}
+  for (const [id, team] of wanted) {
+    status[id] = current.get(id) === team ? 'ok' : 'move'
+  }
+  const allInPlace = !outdated && Object.values(status).every(s => s === 'ok')
+  return { status, outdated, allInPlace }
+}
+
+// One short chat line per team. Riot ID tags are dropped unless two people in
+// the lobby share the same name, so the lines stay easy to read in the lobby
+// chat. others: full names of everyone in the lobby outside the result (for
+// example spectators); a bare name must not match one of them by mistake.
+export function formatChatMessages(result, nameOf, averages, others) {
+  const shortName = full => String(full).split('#')[0]
+  const all = [...result.blue, ...result.red].map(nameOf).concat(Array.isArray(others) ? others : [])
+  const counts = new Map()
+  for (const full of all) counts.set(shortName(full), (counts.get(shortName(full)) || 0) + 1)
+  const label = id => {
+    const full = nameOf(id)
+    return counts.get(shortName(full)) > 1 ? full : shortName(full)
+  }
+  const lines = []
+  // The line follows the sender's language; autoswitch.js reads every language.
+  // Names stay joined with the ideographic comma in all of them: a Riot ID may
+  // contain ', ', which would split one name in two.
+  const line = (team, side, ids) =>
+    t('chatLine', {
+      team,
+      avg: averages && Number.isFinite(averages[side]) ? t('chatAvg', { n: averages[side] }) : '',
+      names: ids.map(label).join('、')
+    })
+  if (result.blue.length) lines.push(line(t('chatTeam1'), 'blue', result.blue))
+  if (result.red.length) lines.push(line(t('chatTeam2'), 'red', result.red))
+  return lines
+}
+
+// Signs each team line (one nonce for the whole send); null when the sender's
+// puuid or the lobby's partyId is missing, so nothing unsigned is ever posted.
+export function signTeamLines(lines, { puuid, partyId, random }) {
+  if (!puuid || !partyId) return null
+  const nonce = newNonce(random)
+  const signed = []
+  for (const text of lines) {
+    const line = parseTeamLine(text)
+    if (!line) return null
+    const out = signLine({ text, puuid, partyId, nonce, team: line.team === 'blue' ? 1 : 2 })
+    if (!out) return null
+    signed.push(out)
+  }
+  return signed
+}
+
+const shortOf = full => String(full).split('#')[0]
+
+// Normalizes a split to [{ team, ref }]: ref is a puuid for a local result
+// ({ blue, red }) or a name as posted for a plan read from the chat
+// ({ team1, team2 }).
+function splitEntries(split) {
+  const entries = []
+  if (!split) return entries
+  const add = (team, list, kind) => {
+    for (const ref of Array.isArray(list) ? list : []) entries.push({ team, ref, kind })
+  }
+  add('blue', split.blue, 'puuid')
+  add('red', split.red, 'puuid')
+  add('blue', split.team1, 'name')
+  add('red', split.team2, 'name')
+  return entries
+}
+
+// The players of the split who are in the lobby now (seat or spectators) but not
+// on the team the split gives them, in split order, as [{ name, team }]. Names
+// have the form the team lines post: short, or with #tag when two people in the
+// lobby share a game name. A split of puuids matches by puuid; a plan from the
+// chat matches by the posted name (the full name first, then a short name that
+// only one member has), so equal game names with different tags never mix up.
+export function pendingMoves(split, roster, nameOf) {
+  return matchMisplaced(split, roster, nameOf).map(({ name, team }) => ({ name, team }))
+}
+
+// The seated players (not spectators) the split puts on the other team, as
+// [{ puuid, summonerId, team }] with the team they should be on. Shares its
+// matching with pendingMoves.
+export function wrongTeamPlayers(split, roster, nameOf) {
+  return matchMisplaced(split, roster, nameOf)
+    .filter(m => m.member.team === 'blue' || m.member.team === 'red')
+    .map(m => ({ puuid: m.member.puuid, summonerId: m.member.summonerId, team: m.team }))
+}
+
+function matchMisplaced(split, roster, nameOf) {
+  if (!roster) return []
+  const members = [...roster.players, ...roster.spectators]
+  const fulls = new Map(members.map(m => [m.puuid, String(nameOf(m.puuid))]))
+  const shortCounts = new Map()
+  for (const full of fulls.values()) shortCounts.set(shortOf(full), (shortCounts.get(shortOf(full)) || 0) + 1)
+  const labelOf = member => {
+    const full = fulls.get(member.puuid)
+    return shortCounts.get(shortOf(full)) > 1 ? full : shortOf(full)
+  }
+  const findByName = name => {
+    const exact = members.filter(m => fulls.get(m.puuid) === name)
+    if (exact.length === 1) return exact[0]
+    if (exact.length > 1) return null
+    const short = members.filter(m => shortOf(fulls.get(m.puuid)) === name)
+    return short.length === 1 ? short[0] : null
+  }
+  const moves = []
+  const seen = new Set()
+  for (const { team, ref, kind } of splitEntries(split)) {
+    const member = kind === 'puuid' ? members.find(m => m.puuid === ref) : findByName(String(ref))
+    if (!member || member.team === team || seen.has(member.puuid)) continue
+    seen.add(member.puuid)
+    moves.push({ member, name: kind === 'name' ? String(ref) : labelOf(member), team })
+  }
+  return moves
+}
+
+// The split a reminder and the lobby's seat marks are based on: the local result while it is current,
+// otherwise the plan read from the chat for this lobby, otherwise null.
+export function reminderSplit(result, teamPlan, roster) {
+  if (!roster) return null
+  if (result && !comparePlacement(roster.players, result).outdated) return result
+  return teamPlan && teamPlan.lobbyKey === roster.lobbyKey ? teamPlan : null
+}
+
+// One chat line naming who should move where. It must never parse as a team line.
+export function reminderText(moves) {
+  const parts = (moves || []).map(m =>
+    t('reminderMove', { name: m.name, team: t(m.team === 'blue' ? 'chatTeam1' : 'chatTeam2') })
+  )
+  return t('reminderLine', { moves: parts.join('、') })
+}
+
+// A flag that stays on for ms after start(); onChange fires on every change.
+export function createCooldown(ms, onChange, setTimer = setTimeout) {
+  let active = false
+  return {
+    get active() {
+      return active
+    },
+    start() {
+      active = true
+      onChange()
+      setTimer(() => {
+        active = false
+        onChange()
+      }, ms)
+    }
+  }
+}
+
+// A client subscription also delivers events of deeper paths (for the lobby:
+// /members, /invitations, ...). Returns the data for the observed path itself,
+// null when it was deleted, and undefined for any other event, which callers ignore.
+export function eventPayload(event, path) {
+  if (!event || event.uri !== path) return undefined
+  return event.eventType === 'Delete' ? null : event.data
+}
+
+export function clampPosition(position, view, size) {
+  const clamp = (value, max) => Math.min(Math.max(0, value), Math.max(0, max))
+  return {
+    left: clamp(position.left, view.width - size.width),
+    top: clamp(position.top, view.height - 30)
+  }
+}
+
+export function displayName(summoner, fallbackName) {
+  if (summoner && summoner.gameName) {
+    return summoner.tagLine ? `${summoner.gameName}#${summoner.tagLine}` : summoner.gameName
+  }
+  return fallbackName || t('unknownPlayer')
+}
+
+export function findLobbyConversation(conversations) {
+  return conversations.find(c => c.type === 'customGame') || null
+}
+
+export function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+// Average rating of a team, or null unless every member has a ready rating.
+export function teamAverageOf(ids, ratingInfo) {
+  if (!ids.length || typeof ratingInfo !== 'function') return null
+  const ready = id => {
+    const info = ratingInfo(id)
+    return Boolean(info && info.state === 'ready' && info.rating)
+  }
+  if (!ids.every(ready)) return null
+  return teamAverage(ids, id => ratingInfo(id).rating.rating)
+}
+
+const ITEM_LABEL_KEYS = [
+  ['damage', 'itemDamage'],
+  ['kp', 'itemKp'],
+  ['taken', 'itemTaken'],
+  ['cc', 'itemCc'],
+  ['protect', 'itemProtect'],
+  ['win', 'itemWin'],
+  ['structures', 'itemStructures'],
+  ['minions', 'itemMinions']
+]
+
+export function ratingTitle(rating) {
+  const items = rating.items || {}
+  const parts = ITEM_LABEL_KEYS.filter(([key]) => items[key] !== undefined).map(
+    ([key, labelKey]) => `${t(labelKey)} ${Math.round(items[key])}`
+  )
+  if (!parts.length) return ''
+  if (Number.isFinite(rating.count)) parts.unshift(t('ratingGames', { n: rating.count }))
+  return parts.join(' · ')
+}
+
+export function cryptoRandom() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
+}
+
+// ---------------------------------------------------------------------------
+// Pengu glue. Everything below runs only after init()/load() are called by the
+// loader, never at import time.
+// ---------------------------------------------------------------------------
+
+const NO_LOBBY = Symbol('no-lobby')
+const LOBBY_PATH = '/lol-lobby/v2/lobby'
+const PHASE_PATH = '/lol-gameflow/v1/gameflow-phase'
+const CHAT_PATH = '/lol-chat/v1/conversations'
+
+let roster = null
+let result = null
+// The shuffle candidate shown in the preview box until it is confirmed or dropped.
+let candidate = null
+// How many past custom games the candidate was checked against.
+let candidateHistory = 0
+let preview = null
+let shuffling = false
+// Custom games read from the client, and the splits this plugin sent (newest last).
+let historyGames = []
+const sentSplits = []
+const MAX_SENT_SPLITS = 10
+let historyFetch = null
+let lobbyKey = NO_LOBBY
+let actions = null
+let phase = null
+let sending = false
+let sawLobbyEvent = false
+let sawPhaseEvent = false
+let ratings = null
+let settings = null
+let ratingsKey = null
+let autoSwitch = null
+// The team plan read from the lobby chat: { lobbyKey, team1, team2 } or null.
+let teamPlan = null
+const remindCooldown = createCooldown(5000, () => render())
+// Nobody shuffles for 20 s after a split was posted to the lobby chat.
+const shuffleLock = createShuffleLock({ onChange: () => render() })
+let pluginSocket = null
+const names = new Map()
+const pendingNames = new Set()
+
+function toastError(message) {
+  try {
+    if (window.Toast && window.Toast.error) window.Toast.error(message)
+  } catch (e) {
+    console.warn('[room-shuffle] toast failed', e)
+  }
+}
+
+function toastSuccess(message) {
+  try {
+    if (window.Toast && window.Toast.success) window.Toast.success(message)
+  } catch (e) {
+    console.warn('[room-shuffle] toast failed', e)
+  }
+}
+
+// Warning toast; the client's Toast may have no warning, then it is an error.
+function toastWarning(message) {
+  try {
+    if (!window.Toast) return
+    if (window.Toast.warning) window.Toast.warning(message)
+    else if (window.Toast.error) window.Toast.error(message)
+  } catch (e) {
+    console.warn('[room-shuffle] toast failed', e)
+  }
+}
+
+// Auto switch status as a toast (the panel that showed it is gone): moves are
+// successes, waiting is a warning, a failed move an error; null says nothing.
+export function notifyAutoStatus(status) {
+  if (status === 'moved-blue') toastSuccess(t('autoMovedBlue'))
+  else if (status === 'moved-red') toastSuccess(t('autoMovedRed'))
+  else if (status === 'waiting') toastWarning(t('autoWaiting'))
+  else if (status === 'failed') toastError(t('autoFailed'))
+}
+
+// Messages already warned about, by key (message id).
+const ignoredSeen = new Set()
+
+// onIgnored of the auto switch: one warning toast per ignored message.
+export function notifyIgnored(value, key) {
+  if (!value) return
+  const id = key == null ? '' : String(key)
+  if (ignoredSeen.has(id)) return
+  ignoredSeen.add(id)
+  toastWarning(t('toastIgnoredPost'))
+}
+
+// A newer release found by the update check; the settings popover shows it.
+let updateInfo = null
+let updateToasted = false
+
+// One toast per client start for a newer release.
+export function notifyUpdate(info) {
+  if (!info || !info.latest) return
+  updateInfo = info
+  if (updateToasted) return
+  updateToasted = true
+  toastWarning(t('toastUpdate', { v: info.latest }))
+}
+
+// Once, 10 s after load: ask GitHub for the latest version (at most daily, see update-check.js).
+export function startUpdateCheck() {
+  const timer = setTimeout(async () => {
+    try {
+      const info = await checkForUpdate({
+        fetchFn: (url, init) => window.fetch(url, init),
+        store: window.DataStore,
+        now: Date.now,
+        current: VERSION
+      })
+      if (info) notifyUpdate(info)
+    } catch (e) {
+      console.warn('[room-shuffle] update check failed', e)
+    }
+  }, 10000)
+  if (timer && timer.unref) timer.unref()
+}
+
+function allMembers() {
+  return roster ? [...roster.players, ...roster.spectators] : []
+}
+
+function nameOf(puuid) {
+  if (names.has(puuid)) return names.get(puuid)
+  const member = allMembers().find(m => m.puuid === puuid)
+  return displayName(null, member && member.fallbackName)
+}
+
+async function resolveName(member) {
+  if (names.has(member.puuid) || pendingNames.has(member.puuid)) return
+  pendingNames.add(member.puuid)
+  try {
+    const res = await fetch('/lol-summoner/v2/summoners/puuid/' + member.puuid)
+    if (res.ok) {
+      const summoner = await res.json()
+      // Cache only a real name so a later lobby event can retry a fallback.
+      if (summoner && summoner.gameName) {
+        names.set(member.puuid, displayName(summoner, member.fallbackName))
+        render()
+      }
+    }
+  } catch (e) {
+    console.warn('[room-shuffle] name lookup failed', e)
+  } finally {
+    pendingNames.delete(member.puuid)
+  }
+}
+
+function onLobby(lobby) {
+  roster = readRoster(lobby)
+  if (autoSwitch) autoSwitch.onLobby(roster, lobby)
+  if (roster && autoSwitch && roster.lobbyKey !== lobbyKey) autoSwitch.readPlan()
+  if (!roster) {
+    shuffleLock.clear()
+    result = null
+    candidate = null
+    lobbyKey = NO_LOBBY
+    ratingsKey = null
+  } else {
+    if (roster.lobbyKey !== lobbyKey) {
+      shuffleLock.clear()
+      result = null
+      candidate = null
+      lobbyKey = roster.lobbyKey
+      loadHistory().catch(e => console.warn('[room-shuffle] history load failed', e))
+    }
+    allMembers().forEach(resolveName)
+    loadRatings()
+  }
+  render()
+}
+
+// Members of a normal (matchmade) ARAM Mayhem lobby, or null for any other lobby.
+export function readBadgeMembers(lobby) {
+  const config = lobby && lobby.gameConfig
+  if (!config || config.isCustom === true || config.gameMode !== 'KIWI') return null
+  const members = (lobby.members || [])
+    .filter(m => m && m.puuid && !m.isBot)
+    .map(m => ({ puuid: m.puuid, summonerId: m.summonerId }))
+  return members
+}
+
+// Loads the ratings shown on lobby banners, once per set of members.
+function loadBadgeRatings() {
+  if (!ratings || !badgeMembers) {
+    badgeKey = null
+    return
+  }
+  const ids = badgeMembers.map(m => m.puuid)
+  const key = [...ids].sort().join(',')
+  if (key === badgeKey) return
+  badgeKey = key
+  const tick = () => {
+    if (badges) badges.tick()
+  }
+  ratings.load(ids, tick).catch(e => console.warn('[room-shuffle] badge rating load failed', e))
+  tick()
+}
+
+// Loads ratings only when the set of human players changed since the last call.
+function loadRatings() {
+  if (!ratings || !roster) return
+  const ids = roster.players.map(p => p.puuid)
+  const key = [...ids].sort().join(',')
+  if (key === ratingsKey) return
+  ratingsKey = key
+  ratings.load(ids, render).catch(e => console.warn('[room-shuffle] rating load failed', e))
+  // The loads above marked entries as loading; show it now.
+  render()
+}
+
+// fetch that gives up after timeoutMs, keeping the caller's init.
+function fetchWithTimeout(timeoutMs) {
+  return (url, init) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    return window.fetch(url, { ...(init || {}), signal: controller.signal }).finally(() => clearTimeout(timer))
+  }
+}
+
+// What the three buttons show: { shuffle, confirm, remind }, each
+// { label, disabled, title }. Confirm needs a candidate in the preview box.
+export function buildActionState(state) {
+  const { roster: r, result: res, nameOf: nameFn, sending: isSending } = state
+  const moves = pendingMoves(reminderSplit(res, state.teamPlan, r), r, nameFn)
+  const shuffleSeconds = Number.isFinite(state.shuffleLock) ? state.shuffleLock : 0
+  return {
+    shuffle: {
+      label: shuffleSeconds > 0 ? t('shuffleLocked', { n: shuffleSeconds }) : t('shuffle'),
+      // Not while a send is in flight: a new candidate would race the confirm.
+      disabled: shuffleSeconds > 0 || Boolean(isSending),
+      title: ''
+    },
+    confirm: {
+      label: t('confirm'),
+      disabled: !state.candidate || Boolean(isSending),
+      title: ''
+    },
+    remind: {
+      label: t('remind'),
+      disabled: !(moves.length && !isSending && !state.reminding),
+      title: ''
+    }
+  }
+}
+
+// The split as team name lists for the seat marks: a local result (puuids) is
+// turned into the names a team line would post (short, with #tag only when two
+// people in the lobby share a game name); a plan from the chat is returned as is.
+export function splitNames(split, roster, nameOf) {
+  if (!split || !roster) return null
+  if (!Array.isArray(split.blue) && !Array.isArray(split.red)) return split
+  const members = [...roster.players, ...roster.spectators]
+  const present = new Set(members.map(m => m.puuid))
+  const counts = new Map()
+  for (const m of members) counts.set(shortOf(nameOf(m.puuid)), (counts.get(shortOf(nameOf(m.puuid))) || 0) + 1)
+  const label = id => {
+    const full = String(nameOf(id))
+    return counts.get(shortOf(full)) > 1 ? full : shortOf(full)
+  }
+  const names = list => (Array.isArray(list) ? list : []).filter(id => present.has(id)).map(label)
+  return { team1: names(split.blue), team2: names(split.red) }
+}
+
+// Seat marks for the client's team lists: the same split as the reminder (the
+// local result while it is current, else the verified chat plan), or null.
+export function slotMarksFor(res, plan, r, nameOf) {
+  const split = reminderSplit(res, plan, r)
+  return split ? slotMarks(splitNames(split, r, nameOf), r, nameOf) : null
+}
+
+// What the preview box shows: the two candidate teams with their averages and
+// ratings, and a note when past custom games were taken into account. Names
+// keep the #tag only when two people in the lobby share a game name.
+export function buildPreviewView(split, ratingInfo, nameOf, roster, historyCount) {
+  const members = roster ? [...roster.players, ...roster.spectators] : []
+  const counts = new Map()
+  for (const m of members) counts.set(shortOf(nameOf(m.puuid)), (counts.get(shortOf(nameOf(m.puuid))) || 0) + 1)
+  const label = id => {
+    const full = String(nameOf(id))
+    return counts.get(shortOf(full)) > 1 ? full : shortOf(full)
+  }
+  const team = (key, ids) => {
+    const avg = teamAverageOf(ids, ratingInfo)
+    return {
+      header: t(key) + (avg !== null ? ' \u00b7 ' + t('previewAvg', { n: avg }) : ''),
+      players: ids.map(id => {
+        const view = badgeView(ratingInfo(id), { bare: true })
+        return { name: label(id), text: view.text, tone: view.tone }
+      })
+    }
+  }
+  return {
+    title: t('previewTitle'),
+    teams: [team('team1', split.blue), team('team2', split.red)],
+    note: historyCount > 0 ? t('previewNote', { n: historyCount }) : ''
+  }
+}
+
+// The client sometimes replaces body's children with copies of themselves (same
+// id and inline style, no listeners). Put the original back and drop the copies.
+// Returns true when it re-attached; never throws into the client.
+export function reattach(el, parent) {
+  try {
+    if (!el || el.isConnected) return false
+    const doc = el.ownerDocument
+    if (doc && el.id) {
+      for (const other of Array.from(doc.querySelectorAll('[id="' + el.id + '"]'))) {
+        if (other !== el) other.remove()
+      }
+    }
+    parent.appendChild(el)
+    return true
+  } catch (e) {
+    console.warn('[room-shuffle] reattach failed', e)
+    return false
+  }
+}
+
+function render() {
+  if (!actions) return
+  try {
+    const inLobby = Boolean(roster) && (phase === 'Lobby' || phase == null)
+    // A candidate is stale once someone joined or left, or the lobby view is gone.
+    if (candidate && (!inLobby || comparePlacement(roster.players, candidate).outdated)) candidate = null
+    const state = inLobby
+      ? buildActionState({
+            roster,
+            result,
+            candidate,
+            nameOf,
+            sending,
+            teamPlan,
+            reminding: remindCooldown.active,
+            shuffleLock: shuffleLock.remaining()
+          })
+        : null
+    actions.setState(state)
+    if (preview) {
+      if (candidate) {
+        const info = id => (ratings ? ratings.get(id) : undefined)
+        preview.show(buildPreviewView(candidate, info, nameOf, roster, candidateHistory))
+      } else {
+        preview.close()
+      }
+    }
+  } catch (e) {
+    console.warn('[room-shuffle] render failed', e)
+  }
+}
+
+// Resolves with fallback() when promise takes longer than ms or fails.
+function withTimeout(promise, ms, fallback) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(fallback()), ms)
+    if (timer && typeof timer.unref === 'function') timer.unref()
+    promise.then(
+      value => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(fallback())
+      }
+    )
+  })
+}
+
+// Reads the current player's recent custom games (cached for a few minutes).
+async function loadHistory() {
+  const puuid = await currentPuuid()
+  if (!puuid) return historyGames
+  if (!historyFetch) historyFetch = fetchWithTimeout(15000)
+  historyGames = await recentCustomTeams(puuid, historyFetch, { gameCache: ratings ? ratings.gameCache : undefined })
+  return historyGames
+}
+
+// Computes a new candidate and shows it in the preview box; result stays as it is.
+async function shuffleNow() {
+  if (!roster || shuffling || sending) return
+  shuffling = true
+  try {
+    await withTimeout(loadHistory(), 2500, () => historyGames)
+    if (!roster) return
+    const ids = roster.players.map(p => p.puuid)
+    const seats = { bots: roster.bots, teamSize: roster.teamSize }
+    const info = id => (ratings ? ratings.get(id) : undefined)
+    const anyReady = ids.some(id => {
+      const i = info(id)
+      return i && i.state === 'ready' && i.rating
+    })
+    const balance = settings ? settings.get('balance') : true
+    const past = withSentSplits(historyGames, sentSplits)
+    const split = variedSplit(
+      ids,
+      id => {
+        const i = info(id)
+        return i && i.rating ? i.rating.rating : 50
+      },
+      pairWeights(past),
+      cryptoRandom,
+      seats,
+      { balance: Boolean(balance && anyReady) }
+    )
+    candidate = { blue: split.blue, red: split.red }
+    candidateHistory = past.length
+  } catch (e) {
+    console.warn('[room-shuffle] shuffle failed', e)
+  } finally {
+    shuffling = false
+    render()
+  }
+}
+
+// The only way a shuffle starts; it refuses while the lock holds.
+export const doShuffle = guardShuffle(shuffleLock, shuffleNow, n => toastError(t('toastShuffleLocked', { n })))
+
+// Confirm: the candidate becomes the result and is posted, signed, to the lobby chat.
+async function doConfirm() {
+  if (!roster || !candidate || sending) return
+  const split = candidate
+  result = { blue: [...split.blue], red: [...split.red] }
+  if (!(await postSplit(result))) return
+  sentSplits.push({ at: Date.now(), teams: [[...result.blue], [...result.red]] })
+  if (sentSplits.length > MAX_SENT_SPLITS) sentSplits.shift()
+  if (candidate === split) candidate = null
+  if (preview) preview.close()
+  render()
+}
+
+// Posts a split as one signed line per team; true when all went through.
+async function postSplit(split) {
+  if (!roster) return false
+  // Snapshot the messages now so awaits cannot change what is posted.
+  const info = id => (ratings ? ratings.get(id) : undefined)
+  const blueAvg = teamAverageOf(split.blue, info)
+  const redAvg = teamAverageOf(split.red, info)
+  // Everyone else in the lobby counts for short-name clashes, spectators included.
+  const inSplit = new Set([...split.blue, ...split.red])
+  const others = allMembers().filter(m => !inSplit.has(m.puuid)).map(m => nameOf(m.puuid))
+  const lines = formatChatMessages(
+    split,
+    nameOf,
+    blueAvg !== null && redAvg !== null ? { blue: blueAvg, red: redAvg } : undefined,
+    others
+  )
+  if (!lines.length) return false
+  const partyId = roster.lobbyKey
+  const puuid = await currentPuuid()
+  const signed = signTeamLines(lines, { puuid, partyId, random: cryptoRandom })
+  if (!signed) {
+    toastError(t('toastNoSignature'))
+    return false
+  }
+  // Our own post locks at once, before the chat echo arrives.
+  if (!(await postToLobbyChat(signed))) return false
+  shuffleLock.postedAt(Date.now())
+  return true
+}
+
+// The current summoner's puuid, or null when it cannot be read.
+async function currentPuuid() {
+  try {
+    const res = await fetch('/lol-summoner/v1/current-summoner')
+    const data = res.ok ? await res.json() : null
+    return data && data.puuid ? data.puuid : null
+  } catch (e) {
+    console.warn('[room-shuffle] summoner read failed', e)
+    return null
+  }
+}
+
+async function doRemind() {
+  if (!roster || sending || remindCooldown.active) return
+  const moves = pendingMoves(reminderSplit(result, teamPlan, roster), roster, nameOf)
+  if (!moves.length) return
+  const ok = await postToLobbyChat([reminderText(moves)])
+  if (ok) remindCooldown.start()
+}
+
+// Posts the lines to the lobby chat in order; true when all went through.
+async function postToLobbyChat(lines) {
+  sending = true
+  render()
+  try {
+    const res = await fetch('/lol-chat/v1/conversations')
+    const list = res.ok ? await res.json() : []
+    const conversation = findLobbyConversation(Array.isArray(list) ? list : [])
+    if (!conversation) {
+      toastError(t('toastNoChat'))
+      return false
+    }
+    // One message per team, in order; stop at the first failure.
+    for (const text of lines) {
+      const post = await fetch(`/lol-chat/v1/conversations/${conversation.id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'chat', body: text })
+      })
+      if (!post.ok) {
+        toastError(t('toastSendFailed', { reason: post.status }))
+        return false
+      }
+    }
+    toastSuccess(t('toastSent'))
+    return true
+  } catch (e) {
+    console.warn('[room-shuffle] send failed', e)
+    toastError(t('toastSendFailed', { reason: e && e.message ? e.message : e }))
+    return false
+  } finally {
+    sending = false
+    render()
+  }
+}
+
+function onAction(name) {
+  if (name === 'shuffle') doShuffle()
+  else if (name === 'confirm') doConfirm()
+  else if (name === 'remind') doRemind()
+}
+
+async function fetchInitialPhase() {
+  try {
+    const res = await fetch(PHASE_PATH)
+    if (res.ok && !sawPhaseEvent) {
+      const value = await res.json()
+      phase = typeof value === 'string' ? value : null
+      render()
+    }
+  } catch (e) {
+    console.warn('[room-shuffle] phase fetch failed', e)
+  }
+}
+
+async function fetchInitialLobby() {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    try {
+      const res = await fetch(LOBBY_PATH)
+      const data = res.ok ? await res.json() : null
+      // A socket event is newer than this snapshot.
+      if (!sawLobbyEvent) onLobby(data)
+      return
+    } catch (e) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+    }
+  }
+}
+
+export function init(context) {
+  pluginSocket = context.socket
+  try {
+    context.socket.observe(LOBBY_PATH, event => {
+      try {
+        const lobby = eventPayload(event, LOBBY_PATH)
+        if (lobby === undefined) return
+        sawLobbyEvent = true
+        onLobby(lobby)
+      } catch (e) {
+        console.warn('[room-shuffle] lobby event failed', e)
+      }
+    })
+    // Exception to exact-uri filtering: lobby chat messages arrive under
+    // /lol-chat/v1/conversations/<id>/messages..., filtered inside autoswitch.
+    context.socket.observe(CHAT_PATH, event => {
+      try {
+        if (autoSwitch) autoSwitch.onChatEvent(event)
+      } catch (e) {
+        console.warn('[room-shuffle] chat event failed', e)
+      }
+    })
+    context.socket.observe(PHASE_PATH, event => {
+      try {
+        const value = eventPayload(event, PHASE_PATH)
+        if (value === undefined) return
+        sawPhaseEvent = true
+        phase = typeof value === 'string' ? value : null
+        render()
+      } catch (e) {
+        console.warn('[room-shuffle] phase event failed', e)
+      }
+    })
+  } catch (e) {
+    console.warn('[room-shuffle] observe failed', e)
+  }
+}
+
+// The client's locale (en_US, zh_TW, ...), once at load. Until it arrives the
+// page's own lang is used; a failure keeps that. Never throws into the client.
+async function loadClientLanguage() {
+  try {
+    const res = await fetchWithTimeout(15000)('/riotclient/region-locale')
+    if (!res.ok) return
+    const data = await res.json()
+    if (data && typeof data.locale === 'string') setLanguage(pickLanguage(data.locale))
+  } catch (e) {
+    console.warn('[room-shuffle] locale fetch failed', e)
+  }
+}
+
+export function load() {
+  try {
+    try {
+      setLanguage(pickLanguage(document.documentElement && document.documentElement.lang))
+    } catch (e) {
+      console.warn('[room-shuffle] page language failed', e)
+    }
+    onLanguageChange(() => render())
+    try {
+      settings = createSettings(window.DataStore)
+    } catch (e) {
+      console.warn('[room-shuffle] settings failed', e)
+      settings = createSettings(undefined)
+    }
+    ratings = createRatings({ fetchFn: fetchWithTimeout(15000) })
+    autoSwitch = createAutoSwitch({
+      fetchFn: fetchWithTimeout(15000),
+      onPlan: plan => {
+        teamPlan = plan
+      },
+      onTeamPost: start => shuffleLock.postedAt(start),
+      onIgnored: notifyIgnored,
+      onStatus: notifyAutoStatus
+    })
+    autoSwitch.setEnabled(settings.get('autoSwitch') === true)
+    try {
+      startSlotMarks({
+        doc: document,
+        win: window,
+        getMarks: () => (roster ? slotMarksFor(result, teamPlan, roster, nameOf) : null),
+        getScores: () =>
+          ratings && roster ? { players: roster.players, info: id => ratings.get(id) } : null,
+        getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null)
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] slot marks start failed', e)
+    }
+    settings.onChange((key, value) => {
+      if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
+    })
+    try {
+      actions = startActionButtons({ doc: document, win: window, onAction, reattach })
+    } catch (e) {
+      console.warn('[room-shuffle] action buttons failed', e)
+    }
+    try {
+      preview = startShufflePreview({
+        doc: document,
+        reattach,
+        // The user dropped the candidate (x, Escape) or the row went away.
+        onClose: () => {
+          candidate = null
+          render()
+        }
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] preview failed', e)
+    }
+    try {
+      startSettingsButton({
+        settings,
+        doc: document,
+        win: window,
+        version: VERSION,
+        getUpdate: () => updateInfo,
+        // The actions sit right next to the gear and follow it.
+        onPlace: spot => {
+          if (actions) actions.place(spot)
+          if (preview) preview.place(spot)
+        }
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] settings button failed', e)
+    }
+    if (pluginSocket) {
+      try {
+        startTools({ socket: pluginSocket, settings, fetchFn: fetchWithTimeout(15000), doc: document })
+      } catch (e) {
+        console.warn('[room-shuffle] tools failed', e)
+      }
+    }
+    try {
+      startDragGuard({
+        doc: document,
+        win: window,
+        selector: `#${ACTIONS_ID}, #${PREVIEW_ID}, #${BUTTON_ID}, #${POPOVER_ID}`
+      })
+    } catch (e) {
+      console.warn('[room-shuffle] drag guard failed', e)
+    }
+    render()
+  } catch (e) {
+    console.warn('[room-shuffle] load failed', e)
+    return
+  }
+  fetchInitialPhase()
+  fetchInitialLobby()
+  loadClientLanguage()
+  startUpdateCheck()
+}
