@@ -407,6 +407,20 @@ function wrongGlue(c, state, players = [], infos = {}) {
   })
 }
 
+test('style: the rank column keeps one line per entry and cuts the end of what does not fit', () => {
+  const c = fakeClient()
+  seat(c, 0, 0, 111)
+  wrongGlue(c, { wrong: [{ summonerId: 111, team: 'red' }] }, [{ puuid: 'p1', summonerId: 111 }], { p1: ready(50) })
+  const css = c.doc.head.children.map(n => n.textContent).join('')
+  assert.ok(css.includes('li.custom-game-team-member .custom-member-info-right{min-width:0}'))
+  assert.ok(css.includes('li.custom-game-team-member .custom-member-info-stats{min-width:0;overflow:hidden}'))
+  assert.ok(
+    css.includes(
+      'li.custom-game-team-member .custom-member-info-stats>span{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    )
+  )
+})
+
 test('style: names stay on one line, and the score and tag keep their distance', () => {
   const c = fakeClient()
   const a = seat(c, 0, 0, 111)

@@ -39,7 +39,14 @@ const MARK_CSS =
   // of the rank column) and let the row's left half spill into the empty middle of the row.
   '.custom-lobby-show li.custom-game-team-member .custom-member-info-left{overflow:visible}' +
   '.custom-lobby-show li.custom-game-team-member .custom-member-name{white-space:nowrap;flex:none;' +
-  'max-width:150px;overflow:hidden;text-overflow:ellipsis}'
+  'max-width:150px;overflow:hidden;text-overflow:ellipsis}' +
+  // The rank column on the right (tier, then "W: 19 (Ranked)") gets the room
+  // left over: each entry stays on one line and what does not fit is cut at its
+  // end, instead of wrapping into three lines over the row's edge.
+  '.custom-lobby-show li.custom-game-team-member .custom-member-info-right{min-width:0}' +
+  '.custom-lobby-show li.custom-game-team-member .custom-member-info-stats{min-width:0;overflow:hidden}' +
+  '.custom-lobby-show li.custom-game-team-member .custom-member-info-stats>span{display:block;' +
+  'min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
 
 const LOBBY = '.custom-root.custom-lobby-show'
 const COLUMNS = ['.custom-game-team-one', '.custom-game-team-two']
