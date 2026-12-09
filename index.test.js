@@ -32,7 +32,8 @@ import {
   wrongTeamPlayers,
   reminderText,
   reminderSplit,
-  createCooldown
+  createCooldown,
+  badgeIdsToLoad
 } from './index.js'
 import { setLanguage, t } from './i18n.js'
 import { parseTeamLine } from './autoswitch.js'
@@ -1089,4 +1090,12 @@ test('ratingsShown: on by default and without settings, off only when switched o
   assert.equal(ratingsShown(with_(undefined)), true)
   assert.equal(ratingsShown(with_(true)), true)
   assert.equal(ratingsShown(with_(false)), false)
+})
+
+test('badgeIdsToLoad: normal Mayhem lobbies with Show ratings on only', () => {
+  const members = [{ puuid: 'a' }, { puuid: 'b' }]
+  assert.deepEqual(badgeIdsToLoad(members, true), ['a', 'b'])
+  assert.equal(badgeIdsToLoad(members, false), null, 'Show ratings off: nothing to load')
+  assert.equal(badgeIdsToLoad(null, true), null, 'not a normal Mayhem lobby')
+  assert.deepEqual(badgeIdsToLoad([], true), [])
 })

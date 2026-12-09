@@ -525,10 +525,10 @@ async function onSearch(text) {
   if (!ratings) return
   const ids = [player.puuid]
   ratings
-    .load(ids, renderSearch)
+    .load(ids, onRatingsChanged)
     .then(() => {
-      renderSearch()
-      loadStyles(ids, renderSearch)
+      onRatingsChanged()
+      loadStyles(ids, onRatingsChanged)
     })
     .catch(e => console.warn('[room-shuffle] search rating load failed', e))
 }
@@ -610,29 +610,45 @@ function loadStyles(puuids, onChange) {
   if (ids.size) championStyles.load([...ids], onChange).catch(e => console.warn('[room-shuffle] champion types failed', e))
 }
 
-// Loads the ratings shown on lobby banners, once per set of members.
+// The puuids whose ratings the lobby banners need: none unless this is a
+// normal Mayhem lobby (members not null) and Show ratings is on.
+export function badgeIdsToLoad(members, shown) {
+  return shown && members ? members.map(m => m.puuid) : null
+}
+
+// Loads the ratings shown on lobby banners, once per set of members (and not
+// at all while Show ratings is off: switching it on loads them).
 function loadBadgeRatings() {
-  if (!ratings || !badgeMembers) {
+  const ids = ratings ? badgeIdsToLoad(badgeMembers, ratingsShown(settings)) : null
+  if (!ids) {
     badgeKey = null
     return
   }
-  const ids = badgeMembers.map(m => m.puuid)
   const key = [...ids].sort().join(',')
   if (key === badgeKey) return
   badgeKey = key
-  const tick = () => {
-    if (badges) badges.tick()
-  }
-  const onRating = () => {
-    tick()
-    loadStyles(ids, tick)
-  }
   // Ratings that were already loaded raise no change: read their types too.
   ratings
-    .load(ids, onRating)
-    .then(() => loadStyles(ids, tick))
+    .load(ids, () => {
+      onRatingsChanged()
+      loadStyles(ids, onRatingsChanged)
+    })
+    .then(() => loadStyles(ids, onRatingsChanged))
     .catch(e => console.warn('[room-shuffle] badge rating load failed', e))
-  tick()
+  onRatingsChanged()
+}
+
+// Every rating or champion type that finishes loading, whoever started the load
+// (a load skips what another one is already reading), redraws everything that
+// shows them: row marks, lobby badges and the Find popup.
+function onRatingsChanged() {
+  try {
+    if (marksView) marksView.tick()
+    if (badges) badges.tick()
+  } catch (e) {
+    console.warn('[room-shuffle] ratings refresh failed', e)
+  }
+  renderSearch()
 }
 
 // Loads ratings only when the set of human players changed since the last call.
@@ -644,14 +660,13 @@ function loadRatings() {
   ratingsKey = key
   const onRating = () => {
     render()
-    loadStyles(ids, () => {
-      if (marksView) marksView.tick()
-    })
+    onRatingsChanged()
+    loadStyles(ids, onRatingsChanged)
   }
   // Ratings that were already loaded raise no change: read their types too.
   ratings
     .load(ids, onRating)
-    .then(() => loadStyles(ids, () => marksView && marksView.tick()))
+    .then(() => loadStyles(ids, onRatingsChanged))
     .catch(e => console.warn('[room-shuffle] rating load failed', e))
   // The loads above marked entries as loading; show it now.
   render()
@@ -1144,8 +1159,10 @@ export function load() {
       if (key === 'autoSwitch') autoSwitch.setEnabled(value === true)
       if (key === 'language') applyLanguage()
       if (key === 'showRatings') {
-        if (marksView) marksView.tick()
-        if (badges) badges.tick()
+        // Turned back on: the banners' ratings were not loaded meanwhile.
+        if (value !== false) badgeKey = null
+        loadBadgeRatings()
+        onRatingsChanged()
       }
     })
     try {
