@@ -676,3 +676,57 @@ test('meta: sits between the score and the wrong team tag, also when it arrives 
   const kids = a.info.children.map(x => x.classes[0])
   assert.deepEqual(kids.slice(1, 4), [SCORE_CLASS, META_CLASS, WRONG_CLASS])
 })
+
+// --- which player a row shows
+
+const rowRoster = names => ({
+  players: Object.keys(names).map((puuid, i) => ({ puuid, summonerId: names[puuid].id })),
+  nameOf: puuid => (names[puuid] ? names[puuid].name : '')
+})
+
+function rowGlue(c, r, infos, wrong = null) {
+  return startSlotMarks({
+    doc: c.doc,
+    win: c.win,
+    getMarks: () => null,
+    getScores: () => ({ players: r.players, info: id => infos[id] }),
+    getWrong: () => wrong,
+    getRoster: () => r
+  })
+}
+
+test('rows: a reused row element with a stale id shows the player its name names', () => {
+  // On 2026-12-09 both Team 2 rows carried Lusty Senpai's id: King Qube's row
+  // showed Lusty's rating, KDA and wrong-team tag although he sat right.
+  const c = fakeClient()
+  const king = seat(c, 1, 0, 222, 'King Qube')
+  const lusty = seat(c, 1, 1, 222, 'Lusty Senpai')
+  const r = rowRoster({ p1: { id: 111, name: 'King Qube#NA1' }, p2: { id: 222, name: 'Lusty Senpai#Sona' } })
+  rowGlue(c, r, { p1: ready(61), p2: ready(50) }, [{ puuid: 'p2', summonerId: 222, team: 'blue' }])
+  assert.equal(scoresOf(king.info)[0].children[0].textContent, '61')
+  assert.equal(scoresOf(lusty.info)[0].children[0].textContent, '50')
+  assert.equal(wrongOf(king.info).length, 0)
+  assert.equal(wrongOf(lusty.info).length, 1)
+  assert.equal(columnAverage(c.columns[1][0].li.parentNode, r.players, id => ({ p1: ready(61), p2: ready(50) })[id], r), 56)
+})
+
+test('rows: a name shared by several members is settled by the id', () => {
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111, 'Ahri Main')
+  const b = seat(c, 1, 0, 222, 'Ahri Main')
+  const r = rowRoster({ p1: { id: 111, name: 'Ahri Main#1' }, p2: { id: 222, name: 'Ahri Main#2' } })
+  rowGlue(c, r, { p1: ready(53), p2: ready(71) })
+  assert.equal(scoresOf(a.info)[0].children[0].textContent, '53')
+  assert.equal(scoresOf(b.info)[0].children[0].textContent, '71')
+})
+
+test('rows: names not loaded yet fall back to the id; a known other name does not', () => {
+  const c = fakeClient()
+  const a = seat(c, 0, 0, 111, 'King Qube')
+  const b = seat(c, 0, 1, 222, 'Somebody Else')
+  const r = rowRoster({ p1: { id: 111, name: '' }, p2: { id: 222, name: 'Lusty Senpai#Sona' } })
+  rowGlue(c, r, { p1: ready(61), p2: ready(50) }, [{ puuid: 'p2', summonerId: 222, team: 'red' }])
+  assert.equal(scoresOf(a.info)[0].children[0].textContent, '61')
+  assert.equal(scoresOf(b.info).length, 0)
+  assert.equal(wrongOf(b.info).length, 0)
+})

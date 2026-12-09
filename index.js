@@ -437,6 +437,14 @@ function nameOf(puuid) {
   return displayName(null, member && member.fallbackName)
 }
 
+// The member's loaded name, or '' while it is unknown (unlike nameOf, which
+// falls back to a placeholder text).
+function knownName(puuid) {
+  if (names.has(puuid)) return names.get(puuid)
+  const member = allMembers().find(m => m.puuid === puuid)
+  return member && member.fallbackName ? member.fallbackName : ''
+}
+
 async function resolveName(member) {
   if (names.has(member.puuid) || pendingNames.has(member.puuid)) return
   pendingNames.add(member.puuid)
@@ -1162,7 +1170,8 @@ export function load() {
                 type: id => (championStyles ? championStyles.get(id) : undefined)
               }
             : null,
-        getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null)
+        getWrong: () => (roster ? wrongTeamPlayers(reminderSplit(result, teamPlan, roster), roster, nameOf) : null),
+        getRoster: () => (roster ? { players: roster.players, nameOf: knownName } : null)
       })
     } catch (e) {
       console.warn('[lobby-buddy] slot marks start failed', e)
