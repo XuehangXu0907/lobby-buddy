@@ -6,9 +6,10 @@ import { playerRating, MAYHEM_MODE, MATCHED_TYPE, RATING_GAMES } from './rating.
 import { RECENT_CUSTOM_GAMES } from './variety.js'
 
 const PAGE_SIZE = 50
-// How far back SGP history is read for a player with few matchmade Mayhem
-// games among other modes: 20 pages, about 1 s each. Riot kept about 970
-// games (11 months) for a player checked on 2026-12-09.
+// Only games from the last two months count (the user's choice, 2026-12-09).
+// SGP history is read page by page (about 1 s each) until 50 matchmade Mayhem
+// games, a game older than that, or at most 1000 games of any mode.
+export const MAX_AGE_MS = 60 * 24 * 3600 * 1000
 const MAX_HISTORY_GAMES = 1000
 const CLIENT_LIST_END = 99
 const DETAIL_CONCURRENCY = 4
@@ -16,6 +17,9 @@ const MAX_CACHED_GAMES = 1000
 
 // A game the rating counts: matchmade ARAM Mayhem (see rating.js).
 const isRated = game => !!game && game.gameMode === MAYHEM_MODE && game.gameType === MATCHED_TYPE
+// Whether a game is known to be older than the cutoff (a game without a
+// creation time is kept).
+const isOld = (game, cutoff) => !!game && Number(game.gameCreation) < cutoff
 
 // A short reason for the log: the error message without URLs, bearer values or
 // the token itself (secret), so a log line never carries credentials.
@@ -86,7 +90,7 @@ async function getJson(fetchFn, url, init) {
   return response.json()
 }
 
-async function sgpGames(puuid, fetchFn) {
+async function sgpGames(puuid, fetchFn, cutoff) {
   const { accessToken } = await getJson(fetchFn, '/entitlements/v1/token')
   try {
     const prefs = await getJson(fetchFn, '/lol-platform-config/v1/namespaces/PlayerPreferences')
@@ -97,10 +101,13 @@ async function sgpGames(puuid, fetchFn) {
     for (let start = 0; start < MAX_HISTORY_GAMES; start += PAGE_SIZE) {
       const url = `${base}/match-history-query/v1/products/lol/player/${puuid}/SUMMARY?startIndex=${start}&count=${PAGE_SIZE}`
       const page = (await getJson(fetchFn, url, init)).games || []
+      let reachedOld = false
       for (const entry of page) {
-        if (entry && isRated(entry.json)) found.push(entry.json)
+        if (!entry || !entry.json) continue
+        if (isOld(entry.json, cutoff)) reachedOld = true
+        else if (isRated(entry.json)) found.push(entry.json)
       }
-      if (found.length >= RATING_GAMES || page.length < PAGE_SIZE) break
+      if (found.length >= RATING_GAMES || reachedOld || page.length < PAGE_SIZE) break
     }
     return found.slice(0, RATING_GAMES)
   } catch (e) {
@@ -127,13 +134,13 @@ function clientGame(id, fetchFn, cache) {
   return promise
 }
 
-async function clientGames(puuid, fetchFn, cache) {
+async function clientGames(puuid, fetchFn, cache, cutoff) {
   const list = await getJson(
     fetchFn,
     `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${CLIENT_LIST_END}`
   )
   const ids = ((list && list.games && list.games.games) || [])
-    .filter(isRated)
+    .filter(game => isRated(game) && !isOld(game, cutoff))
     .slice(0, RATING_GAMES)
     .map(game => game.gameId)
   const games = await mapLimit(ids, DETAIL_CONCURRENCY, id => clientGame(id, fetchFn, cache))
@@ -141,13 +148,14 @@ async function clientGames(puuid, fetchFn, cache) {
 }
 
 // options.gameCache: a Map shared between calls so client-API game details
-// are fetched once per gameId.
+// are fetched once per gameId; options.now: the clock (Date.now).
 export async function fetchMayhemGames(puuid, fetchFn, options = {}) {
+  const cutoff = (options.now || Date.now)() - MAX_AGE_MS
   try {
-    return { games: await sgpGames(puuid, fetchFn), source: 'sgp' }
+    return { games: await sgpGames(puuid, fetchFn, cutoff), source: 'sgp' }
   } catch (e) {
     console.warn('[lobby-buddy] match server not used, reading client history:', reasonOf(e))
-    return { games: await clientGames(puuid, fetchFn, options.gameCache), source: 'client' }
+    return { games: await clientGames(puuid, fetchFn, options.gameCache, cutoff), source: 'client' }
   }
 }
 
@@ -157,7 +165,7 @@ export function createRatings({ fetchFn, now = Date.now, ttlMs = 1800000, concur
 
   async function loadOne(puuid) {
     try {
-      const { games, source } = await fetchMayhemGames(puuid, fetchFn, { gameCache })
+      const { games, source } = await fetchMayhemGames(puuid, fetchFn, { gameCache, now })
       entries.set(puuid, { state: 'ready', rating: playerRating(games, puuid), source, at: now() })
     } catch (e) {
       console.warn('[lobby-buddy] rating failed for a player:', reasonOf(e))

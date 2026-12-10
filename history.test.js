@@ -39,9 +39,12 @@ const clientBase = [
   ['/lol-platform-config/v1/namespaces/PlayerPreferences', reply({ ServiceEndpoint: ENDPOINT })]
 ]
 
-const sgpGame = (i, mode, type = 'MATCHED_GAME') => ({
+// Games i minutes before the test run, so they are within the last two months.
+const RECENT = Date.now()
+const DAY = 24 * 3600 * 1000
+const sgpGame = (i, mode, type = 'MATCHED_GAME', created = RECENT - i * 60000) => ({
   metadata: { matchId: `m${i}` },
-  json: { gameMode: mode, gameType: type, gameCreation: i, gameDuration: 900, participants: [] }
+  json: { gameMode: mode, gameType: type, gameCreation: created, gameDuration: 900, participants: [] }
 })
 
 test('sgpBaseFrom maps the player preferences endpoint', () => {
@@ -111,6 +114,16 @@ test('history is read at most 1000 games back', async () => {
   assert.ok(sgpCalls[19].url.includes('startIndex=950&'))
 })
 
+test('games older than two months do not count and end the reading', async () => {
+  const now = () => RECENT
+  // Newest first: 30 games from the last 30 days, then 20 from 61 days back on.
+  const page0 = Array.from({ length: 50 }, (_, i) => sgpGame(i, 'KIWI', 'MATCHED_GAME', RECENT - (i < 30 ? i : 31 + i) * DAY))
+  const fetchFn = fakeFetch([...clientBase, [/SUMMARY/, reply({ games: page0 })]])
+  const out = await fetchMayhemGames(PUUID, fetchFn, { now })
+  assert.equal(out.games.length, 30)
+  assert.equal(fetchFn.calls.filter(c => c.url.startsWith(SGP)).length, 1)
+})
+
 const clientDetail = id => ({
   gameId: id,
   gameMode: 'KIWI',
@@ -150,6 +163,7 @@ test('an SGP failure falls back to the client API', async () => {
     { gameId: 1, gameMode: 'KIWI', gameType: 'MATCHED_GAME' },
     { gameId: 2, gameMode: 'ARAM' },
     { gameId: 5, gameMode: 'KIWI', gameType: 'CUSTOM_GAME' },
+    { gameId: 6, gameMode: 'KIWI', gameType: 'MATCHED_GAME', gameCreation: RECENT - 61 * DAY },
     { gameId: 3, gameMode: 'KIWI', gameType: 'MATCHED_GAME' },
     { gameId: 4, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }
   ] } }
@@ -164,7 +178,7 @@ test('an SGP failure falls back to the client API', async () => {
   const out = await fetchMayhemGames(PUUID, fetchFn)
   assert.equal(out.source, 'client')
   assert.deepEqual(out.games.map(g => g.gameCreation).sort(), [1001, 1004])
-  assert.ok(!fetchFn.calls.some(c => c.url.endsWith('/games/2') || c.url.endsWith('/games/5')))
+  assert.ok(!fetchFn.calls.some(c => ['/games/2', '/games/5', '/games/6'].some(end => c.url.endsWith(end))))
 })
 
 test('a missing SGP base falls back to the client API', async () => {
