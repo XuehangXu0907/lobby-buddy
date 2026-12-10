@@ -1,8 +1,8 @@
-// Match history for the Lobby Buddy plugin: fetches a player's ARAM Mayhem
-// games (SGP first, local client as a fallback) and caches their rating.
+// Match history for the Lobby Buddy plugin: fetches a player's matchmade ARAM
+// Mayhem games (SGP first, local client as a fallback) and caches their rating.
 // Uses only the fetchFn it is given; never touches window, document or fetch.
 
-import { playerRating, MAYHEM_MODE, RATING_GAMES } from './rating.js'
+import { playerRating, MAYHEM_MODE, MATCHED_TYPE, RATING_GAMES } from './rating.js'
 import { RECENT_CUSTOM_GAMES } from './variety.js'
 
 const PAGE_SIZE = 50
@@ -10,6 +10,9 @@ const PAGE_STARTS = [0, 50, 100, 150]
 const CLIENT_LIST_END = 99
 const DETAIL_CONCURRENCY = 4
 const MAX_CACHED_GAMES = 1000
+
+// A game the rating counts: matchmade ARAM Mayhem (see rating.js).
+const isRated = game => !!game && game.gameMode === MAYHEM_MODE && game.gameType === MATCHED_TYPE
 
 // A short reason for the log: the error message without URLs, bearer values or
 // the token itself (secret), so a log line never carries credentials.
@@ -92,7 +95,7 @@ async function sgpGames(puuid, fetchFn) {
       const url = `${base}/match-history-query/v1/products/lol/player/${puuid}/SUMMARY?startIndex=${start}&count=${PAGE_SIZE}`
       const page = (await getJson(fetchFn, url, init)).games || []
       for (const entry of page) {
-        if (entry && entry.json && entry.json.gameMode === MAYHEM_MODE) found.push(entry.json)
+        if (entry && isRated(entry.json)) found.push(entry.json)
       }
       if (found.length >= RATING_GAMES || page.length < PAGE_SIZE) break
     }
@@ -127,7 +130,7 @@ async function clientGames(puuid, fetchFn, cache) {
     `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${CLIENT_LIST_END}`
   )
   const ids = ((list && list.games && list.games.games) || [])
-    .filter(game => game.gameMode === MAYHEM_MODE)
+    .filter(isRated)
     .slice(0, RATING_GAMES)
     .map(game => game.gameId)
   const games = await mapLimit(ids, DETAIL_CONCURRENCY, id => clientGame(id, fetchFn, cache))

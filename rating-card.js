@@ -9,6 +9,7 @@
 
 import { t } from './i18n.js'
 import { playerMeta } from './champion-style.js'
+import { ratingTone } from './rating.js'
 
 export const CARD_ID = 'lobby-buddy-rating-card'
 export const CARD_STYLE_ID = 'lobby-buddy-rating-card-style'
@@ -30,7 +31,8 @@ export const ITEM_KEYS = [
   ['minions', 'itemMinions']
 ]
 
-// The same bands as the rating number: 60 and up is good, under 45 is poor.
+// Bands of an item score or a win rate: 60 and up is good, under 45 is poor.
+// The rating number has its own bands (ratingTone in rating.js).
 export const toneOf = value => (value >= 60 ? 'high' : value >= 45 ? 'mid' : 'low')
 
 // Everything the card shows, with its words in the current language, or null
@@ -67,7 +69,7 @@ export function cardView(info, typeOf) {
   return {
     label: t('ratingShort'),
     rating,
-    tone: toneOf(rating),
+    tone: ratingTone(rating),
     sub: sub.filter(Boolean).join(' · '),
     items,
     kda,

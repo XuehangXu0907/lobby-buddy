@@ -39,7 +39,7 @@ test('pickCard shows games, won / lost and the toned win rate', () => {
   assert.deepEqual(pickCard({ id: 1, games: 4, wins: 3, rate: 75 }, '亚索', 50), {
     kind: 'champion',
     title: '亚索',
-    sub: '近 50 场',
+    sub: '近 50 场匹配',
     rows: [
       { label: '场次', value: '4', tone: null },
       { label: '胜 / 负', value: '3 / 1', tone: null },

@@ -37,7 +37,7 @@ test('toneOf: the rating bands', () => {
 test('cardView: header, the eight items in order with tones, KDA and play style', () => {
   setLanguage('zh-Hans')
   const v = cardView(ready(), typeOf)
-  assert.deepEqual([v.label, v.rating, v.tone, v.sub], ['评分', 52, 'mid', '近 50 场 · 50 为平均'])
+  assert.deepEqual([v.label, v.rating, v.tone, v.sub], ['评分', 52, 'mid', '近 50 场匹配 · 50 为平均'])
   assert.deepEqual(
     v.items.map(i => [i.label, i.value, i.tone]),
     [
@@ -58,9 +58,9 @@ test('cardView: header, the eight items in order with tones, KDA and play style'
 
 test('cardView: every language has its own words', () => {
   const want = {
-    en: ['RATING', 'Last 50 games · 50 = average', 'Damage', 'Avg KDA', 'Frontline 64%', 'Ranged 36%'],
-    'zh-Hant': ['評分', '近 50 場 · 50 為平均', '輸出', '場均 KDA', '前排 64%', '遠程 36%'],
-    ko: ['점수', '최근 50판 · 50 = 평균', '딜량', '판당 평균 KDA', '근접 64%', '원거리 36%']
+    en: ['RATING', 'Last 50 matchmade games · 50 = average', 'Damage', 'Avg KDA', 'Frontline 64%', 'Ranged 36%'],
+    'zh-Hant': ['評分', '近 50 場配對 · 50 為平均', '輸出', '場均 KDA', '前排 64%', '遠程 36%'],
+    ko: ['점수', '최근 매칭 50판 · 50 = 평균', '딜량', '판당 평균 KDA', '근접 64%', '원거리 36%']
   }
   for (const [lang, words] of Object.entries(want)) {
     setLanguage(lang)
@@ -76,10 +76,10 @@ test('cardView: only what is known; few games in the header; nothing without a r
   assert.equal(noStyle.style, null)
   assert.equal(noStyle.items.length, 8)
   const few = cardView(ready({ mark: 'few', count: 3, items: { damage: 40 }, kda: { games: 0 } }), typeOf)
-  assert.equal(few.sub, 'Last 3 games · Few games · 50 = average')
+  assert.equal(few.sub, 'Last 3 matchmade games · Few games · 50 = average')
   assert.deepEqual([few.items.length, few.kda], [1, null])
   const onlyKda = cardView(ready({ items: {}, champions: {} }), typeOf)
-  assert.deepEqual([onlyKda.items, onlyKda.sub, onlyKda.style], [[], 'Last 50 games', null])
+  assert.deepEqual([onlyKda.items, onlyKda.sub, onlyKda.style], [[], 'Last 50 matchmade games', null])
   for (const none of [
     undefined,
     { state: 'loading' },
@@ -197,7 +197,7 @@ test('renderCard: header, a bar per item with the average mark, then the footer'
   const card = node('div')
   renderCard(doc, card, cardView(ready(), typeOf))
   const [head, grid, foot] = card.children
-  assert.deepEqual(texts(head), ['评分', '52', '近 50 场 · 50 为平均'])
+  assert.deepEqual(texts(head), ['评分', '52', '近 50 场匹配 · 50 为平均'])
   assert.equal(grid.children.length, 24)
   const [name, bar, value] = grid.children
   assert.deepEqual([name.textContent, value.textContent], ['输出', '69'])

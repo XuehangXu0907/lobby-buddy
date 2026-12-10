@@ -39,9 +39,9 @@ const clientBase = [
   ['/lol-platform-config/v1/namespaces/PlayerPreferences', reply({ ServiceEndpoint: ENDPOINT })]
 ]
 
-const sgpGame = (i, mode) => ({
+const sgpGame = (i, mode, type = 'MATCHED_GAME') => ({
   metadata: { matchId: `m${i}` },
-  json: { gameMode: mode, gameCreation: i, gameDuration: 900, participants: [] }
+  json: { gameMode: mode, gameType: type, gameCreation: i, gameDuration: 900, participants: [] }
 })
 
 test('sgpBaseFrom maps the player preferences endpoint', () => {
@@ -75,9 +75,24 @@ test('two SGP pages with 40 KIWI games in total', async () => {
   assert.equal(fetchFn.calls.filter(c => c.url.startsWith(SGP)).length, 2)
 })
 
+test('custom Mayhem games do not count toward the 50 games', async () => {
+  const page0 = Array.from({ length: 50 }, (_, i) => sgpGame(i, 'KIWI', i < 20 ? 'CUSTOM_GAME' : 'MATCHED_GAME'))
+  const page1 = Array.from({ length: 50 }, (_, i) => sgpGame(100 + i, 'KIWI'))
+  const fetchFn = fakeFetch([
+    ...clientBase,
+    [/startIndex=0&/, reply({ games: page0 })],
+    [/startIndex=50&/, reply({ games: page1 })]
+  ])
+  const out = await fetchMayhemGames(PUUID, fetchFn)
+  assert.equal(out.games.length, 50)
+  assert.ok(out.games.every(g => g.gameType === 'MATCHED_GAME'))
+  assert.equal(fetchFn.calls.filter(c => c.url.startsWith(SGP)).length, 2)
+})
+
 const clientDetail = id => ({
   gameId: id,
   gameMode: 'KIWI',
+  gameType: 'MATCHED_GAME',
   gameCreation: 1000 + id,
   gameDuration: 900,
   participants: [
@@ -110,10 +125,11 @@ test('fromClientGame maps puuid, team and stats', () => {
 
 test('an SGP failure falls back to the client API', async () => {
   const list = { games: { games: [
-    { gameId: 1, gameMode: 'KIWI' },
+    { gameId: 1, gameMode: 'KIWI', gameType: 'MATCHED_GAME' },
     { gameId: 2, gameMode: 'ARAM' },
-    { gameId: 3, gameMode: 'KIWI' },
-    { gameId: 4, gameMode: 'KIWI' }
+    { gameId: 5, gameMode: 'KIWI', gameType: 'CUSTOM_GAME' },
+    { gameId: 3, gameMode: 'KIWI', gameType: 'MATCHED_GAME' },
+    { gameId: 4, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }
   ] } }
   const fetchFn = fakeFetch([
     ...clientBase,
@@ -126,7 +142,7 @@ test('an SGP failure falls back to the client API', async () => {
   const out = await fetchMayhemGames(PUUID, fetchFn)
   assert.equal(out.source, 'client')
   assert.deepEqual(out.games.map(g => g.gameCreation).sort(), [1001, 1004])
-  assert.ok(!fetchFn.calls.some(c => c.url.endsWith('/games/2')))
+  assert.ok(!fetchFn.calls.some(c => c.url.endsWith('/games/2') || c.url.endsWith('/games/5')))
 })
 
 test('a missing SGP base falls back to the client API', async () => {
@@ -223,7 +239,7 @@ test('a client-fallback player is ready with source client', async () => {
   const fetchFn = fakeFetch([
     ...clientBase,
     [/SUMMARY/, reply({}, 403)],
-    [/matches\?/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI' }] } })],
+    [/matches\?/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }] } })],
     ['/lol-match-history/v1/games/1', reply(clientDetail(1))]
   ])
   const ratings = createRatings({ fetchFn })
@@ -287,7 +303,7 @@ test('the client fallback keeps at most 4 detail requests in flight for one play
   const fetchFn = fakeFetch([
     ...clientBase,
     [/SUMMARY/, reply({}, 403)],
-    [/matches\?/, reply({ games: { games: ids.map(gameId => ({ gameId, gameMode: 'KIWI' })) } })],
+    [/matches\?/, reply({ games: { games: ids.map(gameId => ({ gameId, gameMode: 'KIWI', gameType: 'MATCHED_GAME' })) } })],
     [/^\/lol-match-history\/v1\/games\/\d+$/, async url => {
       state.calls += 1
       state.inFlight += 1
@@ -310,8 +326,8 @@ test('createRatings fetches a game shared by two players once and retries a fail
   const fetchFn = fakeFetch([
     ...clientBase,
     [/SUMMARY/, reply({}, 403)],
-    [/products\/lol\/a\/matches/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI' }, { gameId: 2, gameMode: 'KIWI' }] } })],
-    [/products\/lol\/b\/matches/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI' }, { gameId: 3, gameMode: 'KIWI' }] } })],
+    [/products\/lol\/a\/matches/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }, { gameId: 2, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }] } })],
+    [/products\/lol\/b\/matches/, reply({ games: { games: [{ gameId: 1, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }, { gameId: 3, gameMode: 'KIWI', gameType: 'MATCHED_GAME' }] } })],
     [/^\/lol-match-history\/v1\/games\/\d+$/, url => {
       detailCalls.push(detailId(url))
       if (detailId(url) === 2 && failGame2) return reply({}, 500)

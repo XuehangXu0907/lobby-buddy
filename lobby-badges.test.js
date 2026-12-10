@@ -21,7 +21,7 @@ test('badgeView: loading, failed and no games', () => {
 
 test('badgeView: rating text, tone boundaries and hover card', () => {
   setLanguage('en')
-  for (const [value, tone] of [[44, 'low'], [45, 'mid'], [59, 'mid'], [60, 'high'], [53.4, 'mid']]) {
+  for (const [value, tone] of [[49, 'low'], [50, 'mid'], [64, 'mid'], [65, 'high'], [64.4, 'mid']]) {
     assert.equal(badgeView(ready(value)).tone, tone, String(value))
   }
   const v = badgeView(ready(52.6))
@@ -30,15 +30,15 @@ test('badgeView: rating text, tone boundaries and hover card', () => {
   assert.deepEqual(v.parts, [])
   assert.equal(v.note, '')
   assert.deepEqual(v.card.items.map(i => [i.label, i.value, i.tone]), [['Damage', 60, 'high'], ['KP', 55, 'mid']])
-  assert.equal(v.card.sub, 'Last 20 games · 50 = average')
+  assert.equal(v.card.sub, 'Last 20 matchmade games · 50 = average')
 })
 
 test('badgeView: few games adds a dim note; Simplified Chinese', () => {
   setLanguage('en')
   assert.equal(badgeView(ready(50, { mark: 'few' })).note, 'Few games')
   setLanguage('zh-Hans')
-  const v = badgeView(ready(61, { mark: 'few' }))
-  assert.deepEqual([v.text, v.tone, v.note, v.label], ['61', 'high', '场次太少', '评分'])
+  const v = badgeView(ready(66, { mark: 'few' }))
+  assert.deepEqual([v.text, v.tone, v.note, v.label], ['66', 'high', '场次太少', '评分'])
   assert.equal(badgeView({ state: 'failed' }).text, '查不到')
   assert.equal(badgeView({ state: 'ready', rating: { mark: 'none' } }).text, '暂无战绩')
   setLanguage('en')

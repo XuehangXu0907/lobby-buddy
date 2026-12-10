@@ -3,6 +3,7 @@
 
 import { blueCountOptions, teamAverageOf } from './balance.js'
 import { createRatings, recentCustomTeams } from './history.js'
+import { ratingTone } from './rating.js'
 import { variedSplit, pairWeights, withSentSplits } from './variety.js'
 import { createSettings } from './settings.js'
 import { createAutoSwitch, parseTeamLine } from './autoswitch.js'
@@ -784,7 +785,7 @@ export function buildPreviewView(split, ratingInfo, nameOf, roster, historyCount
     return {
       label: t(key),
       avg: avg === null ? null : String(avg),
-      avgTone: avg === null ? null : avg >= 60 ? 'high' : avg >= 45 ? 'mid' : 'low',
+      avgTone: avg === null ? null : ratingTone(avg),
       players: ids.map(id => {
         const view = badgeView(ratingInfo(id), { bare: true })
         return { name: label(id), text: view.text, tone: view.tone }

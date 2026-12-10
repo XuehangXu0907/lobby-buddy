@@ -9,6 +9,7 @@ import { playerMeta } from './champion-style.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
 import { teamAverageOf } from './balance.js'
+import { ratingTone } from './rating.js'
 import { foldName } from './text-clean.js'
 
 export const MARK_CLASS = 'rs-slot-mark'
@@ -225,8 +226,6 @@ function scoreColumn(doc, column, players, getInfo, typeOf, match) {
   }
 }
 
-const toneOf = rating => (rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low')
-
 // The rounded mean rating of the seated players of a column (rows matched by
 // summonerId; the plugin itself uses the team list, see avgColumn), by the same
 // rule as the preview and the chat lines: null unless every one of them has a
@@ -267,7 +266,7 @@ function avgColumn(doc, column, players, getInfo, teamIds) {
   dim.setAttribute('style', AVG_LABEL_STYLE)
   dim.textContent = label
   const number = doc.createElement('span')
-  number.style.color = TONE_COLORS[toneOf(avg)]
+  number.style.color = TONE_COLORS[ratingTone(avg)]
   number.style.fontSize = '14px'
   number.textContent = String(avg)
   span.appendChild(dim)

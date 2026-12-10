@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { WEIGHTS, itemScore, gameScore, playerRating, kdaRatio } from './rating.js'
+import { WEIGHTS, ROLE_ITEMS, itemScore, gameWeights, gameScore, playerRating, kdaRatio, ratingTone } from './rating.js'
 
 const BASE = {
   kills: 5,
@@ -111,10 +111,64 @@ test('gameScore: a missing figure for the player gives 50', () => {
 
 test('gameScore returns null for unusable games', () => {
   assert.equal(gameScore(game({ mode: 'CLASSIC' }), 'p0'), null)
+  // Only matchmade games count: custom games are in-house matches.
+  assert.equal(gameScore(game({ type: 'CUSTOM_GAME' }), 'p0'), null)
+  assert.equal(gameScore(game({ type: null }), 'p0'), null)
   assert.equal(gameScore(game({ players: { 0: { gameEndedInEarlySurrender: true } } }), 'p0'), null)
   assert.equal(gameScore(game({ players: { 0: { teamEarlySurrendered: true } } }), 'p0'), null)
   assert.equal(gameScore(game({ duration: 200 }), 'p0'), null)
   assert.equal(gameScore(game(), 'nobody'), null)
+})
+
+const close = (a, b) => Math.abs(a - b) < 1e-9
+
+test('gameWeights: the dropped role item shares its weight with the other three by their weights', () => {
+  const role = WEIGHTS.damage + WEIGHTS.taken + WEIGHTS.cc + WEIGHTS.protect
+  const noProtect = gameWeights('protect')
+  assert.equal(noProtect.protect, 0)
+  assert.ok(close(noProtect.damage, 0.2175))
+  assert.ok(close(noProtect.taken, 0.18125))
+  assert.ok(close(noProtect.cc, 0.18125))
+  const noDamage = gameWeights('damage')
+  assert.equal(noDamage.damage, 0)
+  assert.ok(close(noDamage.taken, 0.2175))
+  assert.ok(close(noDamage.cc, 0.2175))
+  assert.ok(close(noDamage.protect, 0.145))
+  for (const dropped of ROLE_ITEMS) {
+    const weights = gameWeights(dropped)
+    assert.ok(close(Object.values(weights).reduce((a, b) => a + b, 0), 1), dropped)
+    assert.ok(close(ROLE_ITEMS.reduce((a, key) => a + weights[key], 0), role), dropped)
+    for (const key of ['kp', 'win', 'structures', 'minions']) assert.equal(weights[key], WEIGHTS[key], key)
+  }
+})
+
+test('gameScore drops the lowest role item: no heals or shields cost nothing', () => {
+  const players = { 0: { totalHealsOnTeammates: 0, totalDamageShieldedOnTeammates: 0 } }
+  const result = gameScore(game({ players }), 'p0')
+  assert.equal(result.items.protect, 0)
+  assert.equal(result.dropped, 'protect')
+  // Every other item is 50 and the win is 100.
+  assert.ok(close(result.score, 50 * (1 - WEIGHTS.win) + 100 * WEIGHTS.win))
+})
+
+test('gameScore drops low damage the same way for a support', () => {
+  const players = { 0: { totalDamageDealtToChampions: 0, totalHealsOnTeammates: 9000 } }
+  const result = gameScore(game({ win: false, players }), 'p0')
+  assert.equal(result.items.damage, 0)
+  assert.equal(result.items.protect, 100)
+  assert.equal(result.dropped, 'damage')
+  const weights = gameWeights('damage')
+  const expected = Object.keys(WEIGHTS).reduce((a, key) => a + result.items[key] * weights[key], 0)
+  assert.ok(close(result.score, expected))
+})
+
+test('gameScore drops only damage, damage taken, CC or protection', () => {
+  const players = { 0: { totalMinionsKilled: 0, damageDealtToBuildings: 0, kills: 0, assists: 0, timeCCingOthers: 5 } }
+  const result = gameScore(game({ players }), 'p0')
+  assert.equal(result.dropped, 'cc')
+  assert.equal(result.items.minions, 0)
+  // A tie drops the first role item in order.
+  assert.equal(gameScore(game(), 'p0').dropped, 'damage')
 })
 
 // A game in which p0 scores about `score`: only the win term changes, so use win/loss games.
@@ -223,4 +277,11 @@ test('playerRating counts matchmade games and wins with each teammate', () => {
   assert.equal(mates.p0, undefined)
   assert.equal(mates.p5, undefined)
   assert.deepEqual(playerRating([], 'p0').mates, {})
+})
+
+test('ratingTone: 65 and up is high, under 50 is low', () => {
+  assert.equal(ratingTone(65), 'high')
+  assert.equal(ratingTone(64.9), 'mid')
+  assert.equal(ratingTone(50), 'mid')
+  assert.equal(ratingTone(49.9), 'low')
 })

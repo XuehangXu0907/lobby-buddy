@@ -9,6 +9,7 @@ import { reattach } from './index.js'
 import { t } from './i18n.js'
 import { watchDom } from './dom-watch.js'
 import { playerMeta } from './champion-style.js'
+import { ratingTone } from './rating.js'
 import { cardView, cardSignature, setCard } from './rating-card.js'
 import { picksView } from './champion-picks.js'
 
@@ -96,7 +97,7 @@ export function badgeView(info, { bare = false, typeOf, together = null } = {}) 
   const rating = Math.round(rt.rating)
   const view = {
     text: String(rating),
-    tone: rating >= 60 ? 'high' : rating >= 45 ? 'mid' : 'low',
+    tone: ratingTone(rating),
     card: cardView(info, typeOf),
     note: rt.mark === 'few' ? t('fewGames') : '',
     label: '',

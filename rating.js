@@ -11,11 +11,25 @@ export const WEIGHTS = {
   structures: 0.05,
   minions: 0.05
 }
+// Items that depend on what the champion is built for. Few champions are good
+// at all four, so each game drops the player's lowest one and shares its weight
+// among the other three by their weights.
+export const ROLE_ITEMS = ['damage', 'taken', 'cc', 'protect']
 export const MAYHEM_MODE = 'KIWI'
+// Only matchmade games are scored: custom games are in-house matches, with
+// teams picked by hand, so they would make players' ratings incomparable.
+export const MATCHED_TYPE = 'MATCHED_GAME'
 export const RATING_GAMES = 50
 export const HALF_LIFE_GAMES = 20
 export const MIN_GAMES = 5
 export const NEUTRAL = 50
+
+// Color bands of a rating. Leaving out each game's lowest role item lifts every
+// rating by about 5 (4.7 to 6.1 over 30 players' matchmade games, 2026-12-09),
+// so these sit 5 above the item and win rate bands (60 / 45, rating-card.js).
+export const RATING_HIGH = 65
+export const RATING_LOW = 50
+export const ratingTone = rating => (rating >= RATING_HIGH ? 'high' : rating >= RATING_LOW ? 'mid' : 'low')
 
 const MIN_DURATION = 300
 const KEYS = Object.keys(WEIGHTS)
@@ -66,6 +80,7 @@ function killParticipationScore(team, player) {
 function isUsable(game, player) {
   return (
     game.gameMode === MAYHEM_MODE &&
+    game.gameType === MATCHED_TYPE &&
     !!player &&
     !player.gameEndedInEarlySurrender &&
     !player.teamEarlySurrendered &&
@@ -73,6 +88,23 @@ function isUsable(game, player) {
   )
 }
 
+// The weights of a game whose role item `dropped` is left out: that item
+// weighs 0 and the other role items share its weight in proportion to theirs.
+export function gameWeights(dropped) {
+  const kept = ROLE_ITEMS.filter(key => key !== dropped)
+  const scale = sum(ROLE_ITEMS.map(key => WEIGHTS[key])) / sum(kept.map(key => WEIGHTS[key]))
+  const weights = { ...WEIGHTS }
+  for (const key of ROLE_ITEMS) weights[key] = key === dropped ? 0 : WEIGHTS[key] * scale
+  return weights
+}
+
+// The lowest role item; on a tie the first in ROLE_ITEMS order.
+function lowestRoleItem(items) {
+  return ROLE_ITEMS.reduce((low, key) => (items[key] < items[low] ? key : low))
+}
+
+// { score, items, dropped }: the game's score, every item's score (0-100) and
+// the role item left out of the score; null for a game that does not count.
 export function gameScore(game, puuid) {
   const participants = (game && game.participants) || []
   const player = participants.find(p => p.puuid === puuid)
@@ -82,8 +114,10 @@ export function gameScore(game, puuid) {
   for (const [key, figure] of Object.entries(FIGURES)) {
     items[key] = ratioScore(team, player, figure)
   }
-  const score = sum(KEYS.map(key => items[key] * WEIGHTS[key]))
-  return { score, items }
+  const dropped = lowestRoleItem(items)
+  const weights = gameWeights(dropped)
+  const score = sum(KEYS.map(key => items[key] * weights[key]))
+  return { score, items, dropped }
 }
 
 function shrink(mean, count) {
@@ -108,18 +142,16 @@ export function playerRating(games, puuid) {
   // Per champion: { games, wins, last }; last is the index of the newest game
   // on it (0 = the newest game), for ties in the lobby's champion icons.
   const championStats = {}
-  // Per teammate in matchmade games (custom games are in-house matches):
-  // { [puuid]: { games, wins } }, for the record with friends in the lobby.
+  // Per teammate (scored games are all matchmade): { [puuid]: { games, wins } },
+  // for the record with friends in the lobby.
   const mates = {}
   played.forEach(({ game }, index) => {
     const me = game.participants.find(p => p.puuid === puuid)
-    if (game.gameType === 'MATCHED_GAME') {
-      for (const p of game.participants) {
-        if (!p.puuid || p.puuid === puuid || p.teamId !== me.teamId) continue
-        const record = mates[p.puuid] || (mates[p.puuid] = { games: 0, wins: 0 })
-        record.games += 1
-        if (me.win === true) record.wins += 1
-      }
+    for (const p of game.participants) {
+      if (!p.puuid || p.puuid === puuid || p.teamId !== me.teamId) continue
+      const record = mates[p.puuid] || (mates[p.puuid] = { games: 0, wins: 0 })
+      record.games += 1
+      if (me.win === true) record.wins += 1
     }
     for (const key of ['kills', 'deaths', 'assists']) if (finite(me[key])) kda[key] += me[key]
     if (me.championId !== undefined && me.championId !== null) {
