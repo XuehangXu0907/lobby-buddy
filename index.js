@@ -26,7 +26,7 @@ import { checkForUpdate } from './update-check.js'
 import { t, pickLanguage, setLanguage, resolveLanguage, onLanguageChange } from './i18n.js'
 
 // Shown in the settings popover; package.ps1 names the release zip after it.
-export const VERSION = '1.5.1'
+export const VERSION = '1.5.2'
 
 function toPlayer(member, team) {
   return {
