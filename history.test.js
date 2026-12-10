@@ -89,6 +89,28 @@ test('custom Mayhem games do not count toward the 50 games', async () => {
   assert.equal(fetchFn.calls.filter(c => c.url.startsWith(SGP)).length, 2)
 })
 
+test('a player with few Mayhem games is read further back until 50 matchmade games', async () => {
+  // Each page: 5 matchmade Mayhem games among 45 Summoner's Rift games.
+  const page = start => Array.from({ length: 50 }, (_, i) => sgpGame(start + i, i < 5 ? 'KIWI' : 'CLASSIC'))
+  const fetchFn = fakeFetch([
+    ...clientBase,
+    [/SUMMARY/, url => reply({ games: page(Number(/startIndex=(\d+)/.exec(url)[1])) })]
+  ])
+  const out = await fetchMayhemGames(PUUID, fetchFn)
+  assert.equal(out.games.length, 50)
+  assert.equal(fetchFn.calls.filter(c => c.url.startsWith(SGP)).length, 10)
+})
+
+test('history is read at most 1000 games back', async () => {
+  const page = Array.from({ length: 50 }, (_, i) => sgpGame(i, 'CLASSIC'))
+  const fetchFn = fakeFetch([...clientBase, [/SUMMARY/, reply({ games: page })]])
+  const out = await fetchMayhemGames(PUUID, fetchFn)
+  assert.equal(out.games.length, 0)
+  const sgpCalls = fetchFn.calls.filter(c => c.url.startsWith(SGP))
+  assert.equal(sgpCalls.length, 20)
+  assert.ok(sgpCalls[19].url.includes('startIndex=950&'))
+})
+
 const clientDetail = id => ({
   gameId: id,
   gameMode: 'KIWI',

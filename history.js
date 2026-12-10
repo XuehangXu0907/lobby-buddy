@@ -6,7 +6,10 @@ import { playerRating, MAYHEM_MODE, MATCHED_TYPE, RATING_GAMES } from './rating.
 import { RECENT_CUSTOM_GAMES } from './variety.js'
 
 const PAGE_SIZE = 50
-const PAGE_STARTS = [0, 50, 100, 150]
+// How far back SGP history is read for a player with few matchmade Mayhem
+// games among other modes: 20 pages, about 1 s each. Riot kept about 970
+// games (11 months) for a player checked on 2026-12-09.
+const MAX_HISTORY_GAMES = 1000
 const CLIENT_LIST_END = 99
 const DETAIL_CONCURRENCY = 4
 const MAX_CACHED_GAMES = 1000
@@ -91,7 +94,7 @@ async function sgpGames(puuid, fetchFn) {
     if (!base || !accessToken) throw new Error('No match server available')
     const init = { headers: { Authorization: `Bearer ${accessToken}` } }
     const found = []
-    for (const start of PAGE_STARTS) {
+    for (let start = 0; start < MAX_HISTORY_GAMES; start += PAGE_SIZE) {
       const url = `${base}/match-history-query/v1/products/lol/player/${puuid}/SUMMARY?startIndex=${start}&count=${PAGE_SIZE}`
       const page = (await getJson(fetchFn, url, init)).games || []
       for (const entry of page) {
