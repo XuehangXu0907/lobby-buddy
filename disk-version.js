@@ -1,5 +1,5 @@
 // Notices a newer copy of Lobby Buddy on disk. The plugin cannot write files (Pengu Loader gives plugins
-// no file access); LoL Plugin Manager updates them in the background while the client keeps running the
+// no file access); Leagueforge updates them in the background while the client keeps running the
 // old code. Never touches window: fetch, store and timers are passed in. A failure is a warning, never an error.
 import { isNewer } from './update-check.js'
 

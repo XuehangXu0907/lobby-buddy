@@ -1,5 +1,6 @@
 import test, { mock, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { BUTTON_ID as BUTTON_ID_FOR_TEST, POPOVER_ID } from './settings-ui.js'
 import { ACTIONS_ID } from './action-buttons.js'
 import { PREVIEW_ID, PREVIEW_CLOSE_ID } from './shuffle-preview.js'
@@ -1060,7 +1061,7 @@ test('notifyUpdate toasts once per client start', () => {
     notifyUpdate(null)
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
-    assert.deepEqual(calls, ['Lobby Buddy 1.2.1 is available. LoL Plugin Manager installs it automatically; without it, run install-update.cmd in the lobby-buddy folder.'])
+    assert.deepEqual(calls, ['Lobby Buddy 1.2.1 is available. Leagueforge installs it automatically; without it, run install-update.cmd in the lobby-buddy folder.'])
     setLanguage('zh-Hant')
     assert.ok(t('toastUpdate', { v: '1.2.1' }).includes('開黑助手有新版本 1.2.1'))
   } finally {
@@ -1162,4 +1163,14 @@ test('isMayhemFlow: an ARAM Mayhem game, matchmade or custom', () => {
   assert.equal(isMayhemFlow({ gameData: { queue: { gameMode: 'ARAM' } } }), false)
   assert.equal(isMayhemFlow({ gameData: {} }), false)
   assert.equal(isMayhemFlow(null), false)
+})
+
+test('no language names the manager by its old name', () => {
+  const source = readFileSync(new URL('./i18n.js', import.meta.url), 'utf8')
+  for (const old of ['插件管家', '外掛管家', 'LoL Plugin Manager']) assert.ok(!source.includes(old), old)
+  for (const lang of ['en', 'zh-Hans', 'zh-Hant', 'ko']) {
+    setLanguage(lang)
+    assert.ok(t('toastUpdate', { v: '1.2.1' }).includes('Leagueforge'), lang)
+  }
+  setLanguage('en')
 })

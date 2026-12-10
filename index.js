@@ -399,7 +399,7 @@ export function notifyIgnored(value, key) {
 // A newer release found by the update check; the settings popover shows it.
 let updateInfo = null
 let updateToasted = false
-// A newer copy already on disk (LoL Plugin Manager updated the files); a reload runs it.
+// A newer copy already on disk (Leagueforge updated the files); a reload runs it.
 let downloaded = null
 
 // This file as Pengu serves it (https://plugins/lobby-buddy/index.js); read back to see a newer copy on disk.
@@ -438,7 +438,7 @@ function reloadForUpdate() {
   }
 }
 
-// Every 10 minutes: has LoL Plugin Manager put a newer copy on disk?
+// Every 10 minutes: has Leagueforge put a newer copy on disk?
 export function startDiskCheck() {
   try {
     startDiskWatch({
