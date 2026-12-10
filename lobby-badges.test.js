@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { badgeView, togetherView, startLobbyBadges, BADGE_CLASS, PICKS_CLASS, PICKS_WIDTH, PICKS_EDGE, picksTransform, SCORE_OFFSET, PICKS_OFFSET } from './lobby-badges.js'
 import { cardOf } from './rating-card.js'
-import { readBadgeMembers, togetherRecord } from './index.js'
+import { readBadgeMembers, togetherRecord, localPuuidOf } from './index.js'
 import { setLanguage } from './i18n.js'
 
 const ready = (rating, extra = {}) => ({
@@ -511,4 +511,11 @@ test('glue: a banner covered by another screen (a profile opened from the lobby)
   one.c.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0 })
   view.tick()
   assert.deepEqual(shown(), [0, 0])
+})
+
+test('localPuuidOf: the local player from the lobby data, null without one', () => {
+  assert.equal(localPuuidOf({ localMember: { puuid: 'me' }, members: [{ puuid: 'f' }] }), 'me')
+  assert.equal(localPuuidOf({ localMember: {} }), null)
+  assert.equal(localPuuidOf({ members: [] }), null)
+  assert.equal(localPuuidOf(null), null)
 })

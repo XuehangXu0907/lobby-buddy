@@ -582,8 +582,16 @@ async function doInvite() {
   }
 }
 
+// The local player's puuid from the lobby data, or null.
+export function localPuuidOf(lobby) {
+  const local = lobby && lobby.localMember
+  return (local && local.puuid) || null
+}
+
 function onLobby(lobby) {
   const partyKey = lobby && lobby.partyId ? lobby.partyId : null
+  // The friend records on the banners need to know who "you" are.
+  myPuuid = localPuuidOf(lobby) || myPuuid
   lobbyMembers = lobbyPuuids(lobby)
   if (partyKey !== searchLobbyKey) {
     searchLobbyKey = partyKey
