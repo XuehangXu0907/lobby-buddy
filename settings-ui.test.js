@@ -115,7 +115,7 @@ const INVITE_RECT = { left: 743, top: 104, width: 278, height: 32 }
 
 // invite: { rect, hit } adds the custom lobby's INVITE row. hit says what is at
 // the row's centre: 'invite' (default), 'client' (another screen), 'popover'.
-function fakeClient({ invite, normal, topBar, onPlace, settings } = {}) {
+function fakeClient({ invite, normal, topBar, onPlace, settings, getDownloaded, onReload } = {}) {
   const lobby = { present: false, rect: INVITE_RECT, hit: 'invite', hasPoint: true }
   if (invite) Object.assign(lobby, invite, { present: true })
   const normalLobby = { present: false, rect: NORMAL_RECT, hit: 'invite' }
@@ -215,7 +215,7 @@ function fakeClient({ invite, normal, topBar, onPlace, settings } = {}) {
       intervals.delete(id)
     }
   }
-  startSettingsButton({ settings: settings || createSettings(undefined), doc, win, version: '1.2.0', onPlace })
+  startSettingsButton({ settings: settings || createSettings(undefined), doc, win, version: '1.2.0', onPlace, getDownloaded, onReload })
   const button = body.children.find(c => c.id === BUTTON_ID)
   return {
     doc,
@@ -581,6 +581,39 @@ test('buildSettingsHtml adds an escaped update link to the version line', () => 
   assert.ok(buildSettingsHtml(values, '1.2.0', { latest: '1.2.1', url: 'https://x' }).includes('>有新版本 1.2.1</a>'))
   const evil = buildSettingsHtml(values, '1.2.0', { latest: '<i>', url: 'https://x' })
   assert.ok(!evil.includes('<i>'))
+})
+
+test('buildSettingsHtml offers Reload for a copy downloaded to disk and drops the GitHub link it covers', () => {
+  setLanguage('en')
+  const update = { latest: '1.2.1', url: 'https://x' }
+  const both = buildSettingsHtml(values, '1.2.0', update, '1.2.1')
+  assert.ok(both.includes('v1.2.0 · <a class="rs-set-reload" href="#">1.2.1 downloaded · Reload</a></div>'))
+  assert.ok(!both.includes('rs-set-upd'))
+  const newer = buildSettingsHtml(values, '1.2.0', { latest: '1.2.2', url: 'https://x' }, '1.2.1')
+  assert.ok(newer.includes('rs-set-reload'))
+  assert.ok(newer.includes('>1.2.2 available</a>'))
+  assert.ok(!buildSettingsHtml(values, '1.2.0', update, null).includes('rs-set-reload'))
+  setLanguage('zh-Hans')
+  assert.ok(buildSettingsHtml(values, '1.2.0', null, '1.2.1').includes('>已下载 1.2.1 · 重新加载</a>'))
+})
+
+test('glue: clicking Reload in the popover calls onReload', () => {
+  const reloads = []
+  const f = fakeClient({ invite: {}, getDownloaded: () => '1.2.1', onReload: () => reloads.push(1) })
+  f.fire(f.button, 'mousedown', { button: 0, clientX: 705, clientY: 110, preventDefault() {} })
+  f.fire(f.win, 'mouseup', {})
+  const pop = f.body.children.find(c => c.id === POPOVER_ID)
+  assert.ok(pop.innerHTML.includes('rs-set-reload'))
+  let prevented = false
+  const link = { getAttribute: () => null }
+  f.fire(pop, 'click', {
+    target: { closest: sel => (sel === '.rs-set-reload' ? link : null) },
+    preventDefault: () => {
+      prevented = true
+    }
+  })
+  assert.deepEqual(reloads, [1])
+  assert.ok(prevented)
 })
 
 // --- language row

@@ -23,7 +23,9 @@ A [Pengu Loader](https://pengu.lol) plugin for League of Legends custom lobbies,
    Or copy the `lobby-buddy` folder into `<Pengu Loader>\plugins` yourself.
 3. Restart the League client.
 
-To update, double-click `install-update.cmd` in `<Pengu Loader>\plugins\lobby-buddy`. The plugin checks this repository's `version.json` at most once a day and tells you when a newer release exists. Everyone in a lobby should use the same version.
+With [LoL Plugin Manager](https://github.com/XuehangXu0907/lol-plugin-manager) (插件管家), updates are automatic: it installs new releases in the background after you sign in to Windows and every 6 hours. When a newer copy is on disk while the client is open, Lobby Buddy says so and its gear offers **Reload** (only at home or in a lobby, never in a queue, champ select or a game).
+
+Without it, double-click `install-update.cmd` in `<Pengu Loader>\plugins\lobby-buddy`. The plugin checks this repository's `version.json` at most once a day and tells you when a newer release exists. Everyone in a lobby should use the same version.
 
 ## Rating
 

@@ -25,6 +25,9 @@ import {
   buildPreviewView,
   notifyIgnored,
   notifyUpdate,
+  notifyDownloaded,
+  canReload,
+  SELF_URL,
   notifyAutoStatus,
   reattach,
   pendingMoves,
@@ -1057,7 +1060,7 @@ test('notifyUpdate toasts once per client start', () => {
     notifyUpdate(null)
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
     notifyUpdate({ latest: '1.2.1', url: 'https://x' })
-    assert.deepEqual(calls, ['Lobby Buddy 1.2.1 is available. Run install-update.cmd in the lobby-buddy folder (or download it from GitHub).'])
+    assert.deepEqual(calls, ['Lobby Buddy 1.2.1 is available. LoL Plugin Manager installs it automatically; without it, run install-update.cmd in the lobby-buddy folder.'])
     setLanguage('zh-Hant')
     assert.ok(t('toastUpdate', { v: '1.2.1' }).includes('開黑助手有新版本 1.2.1'))
   } finally {
@@ -1065,6 +1068,33 @@ test('notifyUpdate toasts once per client start', () => {
     if (saved === undefined) delete globalThis.window
     else globalThis.window = saved
   }
+})
+
+test('notifyDownloaded toasts the downloaded version', () => {
+  const calls = []
+  const saved = globalThis.window
+  globalThis.window = { Toast: { success: m => calls.push(m), warning: m => calls.push(m), error: m => calls.push(m) } }
+  try {
+    setLanguage('en')
+    notifyDownloaded('1.5.3')
+    assert.deepEqual(calls, ['Lobby Buddy 1.5.3 is downloaded. Click Reload in the Lobby Buddy settings (gear), or restart the client.'])
+  } finally {
+    setLanguage('zh-Hans')
+    if (saved === undefined) delete globalThis.window
+    else globalThis.window = saved
+  }
+})
+
+test('canReload only in the lobby, at home or before the first phase is known', () => {
+  for (const phase of [null, undefined, 'None', 'Lobby']) assert.equal(canReload(phase), true, String(phase))
+  for (const phase of ['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect', 'WaitingForStats', 'EndOfGame']) {
+    assert.equal(canReload(phase), false, phase)
+  }
+})
+
+test('SELF_URL is this module file', () => {
+  assert.ok(SELF_URL.endsWith('/index.js'))
+  assert.equal(new URL(SELF_URL).pathname.split('/').pop(), 'index.js')
 })
 
 test('glue: choosing a language in the settings relabels the buttons and the popover; auto returns to the client', async () => {

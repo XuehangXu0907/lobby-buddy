@@ -8,6 +8,7 @@ import { t, onLanguageChange } from './i18n.js'
 import { ACTIONS_ID } from './action-buttons.js'
 import { LANGUAGE_CHOICES } from './settings.js'
 import { watchDom } from './dom-watch.js'
+import { isUpdateStillNeeded } from './update-check.js'
 
 export const BUTTON_ID = 'lobby-buddy-settings'
 export const POPOVER_ID = 'lobby-buddy-settings-pop'
@@ -118,12 +119,17 @@ export function measureAnchor(doc, win) {
 }
 
 // update: { latest, url } when a newer release exists; its part of the version line is a link.
-export function buildSettingsHtml(values, version, update) {
+// downloaded: a newer version already on disk; the version line offers Reload and drops the update link
+// that version covers.
+export function buildSettingsHtml(values, version, update, downloaded) {
   const rows = SETTING_ITEMS.map(({ key, labelKey }) =>
     `<label class="rs-set-row"><input type="checkbox" data-key="${key}"${values[key] ? ' checked' : ''}>` +
     `<span>${escapeHtml(t(labelKey))}</span></label>`
   ).join('')
-  const link = update && update.latest
+  const reload = downloaded
+    ? ` · <a class="rs-set-reload" href="#">${escapeHtml(t('reloadLink', { v: downloaded }))}</a>`
+    : ''
+  const link = isUpdateStillNeeded(update, downloaded)
     ? ` · <a class="rs-set-upd" href="${escapeHtml(update.url)}" data-url="${escapeHtml(update.url)}">${escapeHtml(t('updateAvailable', { v: update.latest }))}</a>`
     : ''
   const chosen = LANGUAGE_CHOICES.includes(values.language) ? values.language : 'auto'
@@ -134,7 +140,7 @@ export function buildSettingsHtml(values, version, update) {
   const language =
     `<label class="rs-set-lang"><span>${escapeHtml(t('setLanguage'))}</span>` +
     `<select data-key="language">${options}</select></label>`
-  return rows + language + `<div class="rs-set-ver">v${escapeHtml(version)}${link}</div>`
+  return rows + language + `<div class="rs-set-ver">v${escapeHtml(version)}${reload}${link}</div>`
 }
 
 const SETTINGS_CSS = `
@@ -183,7 +189,7 @@ function rectOf(el) {
 // onPlace({ left, top, size, anchor }) hears where the gear sits after every layout
 // (anchor: 'invite' | 'normal' | 'topBar'). When no anchor is shown (for example on
 // the game loading screen) the gear is hidden and onPlace(null) is called.
-export function startSettingsButton({ settings, doc, win, version, getUpdate, onPlace }) {
+export function startSettingsButton({ settings, doc, win, version, getUpdate, getDownloaded, onReload, onPlace }) {
   try {
     const style = doc.createElement('style')
     style.id = 'lobby-buddy-settings-style'
@@ -241,7 +247,7 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       const values = {}
       for (const { key } of SETTING_ITEMS) values[key] = settings.get(key)
       values.language = settings.get('language')
-      pop.innerHTML = buildSettingsHtml(values, version, getUpdate ? getUpdate() : null)
+      pop.innerHTML = buildSettingsHtml(values, version, getUpdate ? getUpdate() : null, getDownloaded ? getDownloaded() : null)
     }
     // The client language arrived or changed: relabel the button and an open popover.
     onLanguageChange(() => {
@@ -271,6 +277,12 @@ export function startSettingsButton({ settings, doc, win, version, getUpdate, on
       })
       pop.addEventListener('click', event => {
         try {
+          const reload = event.target && event.target.closest && event.target.closest('.rs-set-reload')
+          if (reload) {
+            if (event.preventDefault) event.preventDefault()
+            if (onReload) onReload()
+            return
+          }
           const link = event.target && event.target.closest && event.target.closest('.rs-set-upd')
           const url = link && link.getAttribute('data-url')
           if (!url) return

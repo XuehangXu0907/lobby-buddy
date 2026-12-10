@@ -22,7 +22,8 @@ import { startSlotMarks, slotMarks } from './slot-marks.js'
 import { startRatingCard } from './rating-card.js'
 import { startDragGuard } from './window-drag.js'
 import { startLegacyGuard } from './legacy-guard.js'
-import { checkForUpdate } from './update-check.js'
+import { checkForUpdate, isUpdateStillNeeded } from './update-check.js'
+import { startDiskWatch } from './disk-version.js'
 import { t, pickLanguage, setLanguage, resolveLanguage, onLanguageChange } from './i18n.js'
 
 // Shown in the settings popover; package.ps1 names the release zip after it.
@@ -398,14 +399,58 @@ export function notifyIgnored(value, key) {
 // A newer release found by the update check; the settings popover shows it.
 let updateInfo = null
 let updateToasted = false
+// A newer copy already on disk (LoL Plugin Manager updated the files); a reload runs it.
+let downloaded = null
 
-// One toast per client start for a newer release.
+// This file as Pengu serves it (https://plugins/lobby-buddy/index.js); read back to see a newer copy on disk.
+export const SELF_URL = new URL('./index.js', import.meta.url).href
+
+// One toast per client start for a newer release, unless that release is already on disk.
 export function notifyUpdate(info) {
   if (!info || !info.latest) return
   updateInfo = info
-  if (updateToasted) return
+  if (updateToasted || !isUpdateStillNeeded(info, downloaded)) return
   updateToasted = true
   toastWarning(t('toastUpdate', { v: info.latest }))
+}
+
+// A newer version on disk: the gear's popover offers Reload (startDiskWatch tells each version once).
+export function notifyDownloaded(version) {
+  downloaded = version
+  toastSuccess(t('toastDownloaded', { v: version }))
+}
+
+// Reloading the client UI is safe at home and in a lobby, never in a queue, champ select or a game.
+export function canReload(flowPhase) {
+  return flowPhase == null || flowPhase === 'None' || flowPhase === 'Lobby'
+}
+
+function reloadForUpdate() {
+  if (!canReload(phase)) {
+    toastWarning(t('reloadLater'))
+    return
+  }
+  try {
+    if (typeof window.reloadClient === 'function') window.reloadClient()
+    else window.location.reload()
+  } catch (e) {
+    console.warn('[lobby-buddy] reload failed', e)
+  }
+}
+
+// Every 10 minutes: has LoL Plugin Manager put a newer copy on disk?
+export function startDiskCheck() {
+  try {
+    startDiskWatch({
+      fetchFn: (url, init) => window.fetch(url, init),
+      url: SELF_URL,
+      current: VERSION,
+      onNewer: notifyDownloaded,
+      store: window.DataStore
+    })
+  } catch (e) {
+    console.warn('[lobby-buddy] disk check failed', e)
+  }
 }
 
 // Once, 10 s after load: ask GitHub for the latest version (at most daily, see update-check.js).
@@ -1339,6 +1384,8 @@ export function load() {
         win: window,
         version: VERSION,
         getUpdate: () => updateInfo,
+        getDownloaded: () => downloaded,
+        onReload: reloadForUpdate,
         // The actions sit right next to the gear and follow it.
         onPlace: spot => {
           if (actions) actions.place(spot)
@@ -1379,4 +1426,5 @@ export function load() {
   fetchInitialLobby()
   loadClientLanguage()
   startUpdateCheck()
+  startDiskCheck()
 }

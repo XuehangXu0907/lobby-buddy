@@ -24,6 +24,13 @@ export function isNewer(latest, current) {
   return false
 }
 
+// False when there is no release to show, or the release is already on disk (downloaded by LoL Plugin
+// Manager and waiting for a reload).
+export function isUpdateStillNeeded(update, downloaded) {
+  if (!update || !parts(update.latest)) return false
+  return !downloaded || isNewer(update.latest, downloaded)
+}
+
 function validResult(data) {
   return (
     data &&

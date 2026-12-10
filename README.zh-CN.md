@@ -23,7 +23,9 @@
    也可以自己把 `lobby-buddy` 文件夹复制到 `<Pengu Loader>\plugins` 里。
 3. 重启英雄联盟客户端。
 
-更新：双击 `<Pengu Loader>\plugins\lobby-buddy` 里的 `install-update.cmd`。插件每天最多检查一次本仓库的 `version.json`，有新版本时会提示。同一个房间里的人最好用同一个版本。
+更新：用 [插件管家](https://github.com/XuehangXu0907/lol-plugin-manager)（LoL Plugin Manager）的话是自动的：登录 Windows 后和之后每 6 小时，它会在后台装好新版本。客户端开着时硬盘上有了新版本，开黑助手会提示，齿轮里会出现 **重新加载**（只在客户端首页或房间里能用，排队、选英雄和游戏中不会重载）。
+
+没有插件管家的话，双击 `<Pengu Loader>\plugins\lobby-buddy` 里的 `install-update.cmd`。插件每天最多检查一次本仓库的 `version.json`，有新版本时会提示。同一个房间里的人最好用同一个版本。
 
 ## 评分怎么算
 

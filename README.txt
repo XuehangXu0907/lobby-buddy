@@ -9,6 +9,9 @@ Lobby Buddy（开黑助手，Pengu Loader 插件）  版本 {{VERSION}}
 需要：已经安装 Pengu Loader 1.1 或更新的版本。
 
 安装或更新：
+- 自动：用插件管家（LoL Plugin Manager，https://github.com/XuehangXu0907/lol-plugin-manager）
+  安装的话，登录 Windows 后和之后每 6 小时它会在后台装好新版本。客户端开着时有了新版本，
+  开黑助手会提示，齿轮里点「重新加载」即可（排队、选英雄和游戏中不会重载）。
 - 一键：先装好 Pengu Loader（https://pengu.lol），解压 zip，双击 lobby-buddy 文件夹里的
   install-update.cmd。它会自动找到 Pengu Loader，从 GitHub 下载最新版本装进 plugins 文件夹。
   以后更新，双击 plugins\lobby-buddy 里的 install-update.cmd 即可。

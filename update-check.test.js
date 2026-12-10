@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isNewer, checkForUpdate, MANIFEST_URL, UPDATE_KEY } from './update-check.js'
+import { isNewer, isUpdateStillNeeded, checkForUpdate, MANIFEST_URL, UPDATE_KEY } from './update-check.js'
 
 const HOUR = 60 * 60 * 1000
 const manifest = { version: '1.2.1', url: 'https://github.com/XuehangXu0907/lobby-buddy/releases/latest' }
@@ -121,4 +121,14 @@ test('checkForUpdate survives a failing store', async () => {
     assert.deepEqual(result, fresh)
     assert.deepEqual(await checkForUpdate({ fetchFn: okFetch(manifestBody), store: undefined, now: () => 1, current: '1.2.0' }), fresh)
   })
+})
+
+test('isUpdateStillNeeded: a GitHub release already downloaded to disk needs nothing more', () => {
+  const update = { latest: '1.5.3', url: 'https://x' }
+  assert.equal(isUpdateStillNeeded(update, null), true)
+  assert.equal(isUpdateStillNeeded(update, '1.5.3'), false)
+  assert.equal(isUpdateStillNeeded(update, '1.5.4'), false)
+  assert.equal(isUpdateStillNeeded(update, '1.5.2'), true)
+  assert.equal(isUpdateStillNeeded(null, '1.5.2'), false)
+  assert.equal(isUpdateStillNeeded({ url: 'https://x' }, null), false)
 })
