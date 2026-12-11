@@ -1,10 +1,13 @@
 // Hexdata's ARAM Mayhem win and pick rates in champion select: a line under
 // each champion card to pick from, and a win rate tag on the bench and team
 // portraits, with both rates and the source on hover. The numbers are
-// winrates.json on this repository's data branch, which a daily GitHub Action
-// (tools/hexdata-rates.mjs) fetches from hexdata.com.cn; createRatesFeed reads
-// it at most once a day. Without it, or outside an ARAM Mayhem champion
-// select, nothing shows.
+// winrates.json in this plugin's folder: a daily GitHub Action
+// (tools/hexdata-rates.mjs) fetches them from hexdata.com.cn onto this
+// repository's data branch, the lobby-buddy-data release carries a copy, and
+// Leagueforge downloads that copy next to this module (inside the client a
+// GitHub release cannot be read: no CORS header). createRatesFeed reads only
+// that local file, never the network. Without it, or outside an ARAM Mayhem
+// champion select, nothing shows.
 //
 // championOfUrl, rateTone and rateView are pure; createRatesFeed takes its
 // fetch, store and clock; startChampSelectRates is the DOM glue.
@@ -17,18 +20,14 @@ export const RATE_CLASS = 'rs-rate'
 export const LINE_CLASS = 'rs-rate-line'
 export const RATES_STYLE_ID = 'lobby-buddy-rates-style'
 export const RATES_POLL_MS = 500
-export const RATES_URL = 'https://raw.githubusercontent.com/XuehangXu0907/lobby-buddy/data/winrates.json'
+// The file Leagueforge writes next to this module; Pengu serves the plugin's
+// folder at https://plugins/<folder>/.
+export const RATES_URL = new URL('./winrates.json', import.meta.url).href
+// Where versions up to 1.5.3 kept a copy fetched from GitHub; it is removed
+// and never read.
 export const RATES_KEY = 'lobby-buddy/champion-rates'
-// A failed fetch is tried again after this long.
-export const RATES_RETRY_MS = 60 * 60 * 1000
 // Fewer champions than this is not a usable table.
 const MIN_CHAMPIONS = 100
-
-const pad = n => String(n).padStart(2, '0')
-const localDay = ms => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 export const validRates = data =>
   Boolean(
@@ -39,50 +38,43 @@ export const validRates = data =>
       Object.keys(data.champions).length >= MIN_CHAMPIONS
   )
 
-// The published rates, fetched at most once per local day while someone plays
-// (a failed fetch is tried again after RATES_RETRY_MS) and kept in the store
-// between client starts, so a failure falls back to the last good table.
-// Returns { get, refresh }: get() is the current data or null; refresh()
-// never rejects and resolves to it.
+// The rates in the plugin's folder, read again on every refresh (at client
+// start and on entering a Mayhem champion select), so a file Leagueforge
+// replaced shows at the next champion select. No file, an unusable file or a
+// failed read means no rates: nothing else is ever used. Returns
+// { get, refresh }: get() is the current data or null; refresh() never rejects
+// and resolves to it.
 export function createRatesFeed({ fetchFn, store, now = Date.now, url = RATES_URL }) {
-  let saved = null
   try {
-    saved = store ? store.get(RATES_KEY) : null
+    if (store && typeof store.remove === 'function') store.remove(RATES_KEY)
   } catch (e) {
-    saved = null
+    // An old copy that stays in the store is never read anyway.
   }
-  if (!saved || typeof saved.day !== 'string' || !validRates(saved.data)) saved = null
-  let triedAt = -Infinity
+  let data = null
   let pending = null
-  const current = () => (saved ? saved.data : null)
-  async function fetchNow(day) {
+  async function read() {
     try {
-      const res = await fetchFn(url)
-      if (!res || !res.ok) throw new Error('status ' + (res && res.status))
-      const data = await res.json()
-      if (!validRates(data)) throw new Error('not a rates table')
-      saved = { day, data }
-      try {
-        if (store) store.set(RATES_KEY, saved)
-      } catch (e) {
-        console.warn('[lobby-buddy] champion rates save failed', e)
+      // Pengu lets the client cache files other than scripts for a year: the
+      // time query and no-store read the file as it is on disk now.
+      const res = await fetchFn(`${url}?t=${now()}`, { cache: 'no-store' })
+      if (!res || !res.ok) {
+        data = null // 404 until Leagueforge has written it
+        return data
       }
+      const table = await res.json()
+      data = validRates(table) ? table : null
+      if (!data) console.warn('[lobby-buddy] champion rates file is not a rates table')
     } catch (e) {
-      console.warn('[lobby-buddy] champion rates fetch failed', e && e.message ? e.message : e)
+      data = null
+      console.warn('[lobby-buddy] champion rates read failed', e && e.message ? e.message : e)
     }
-    return current()
+    return data
   }
   function refresh() {
-    const time = now()
-    const day = localDay(time)
-    if (saved && saved.day === day) return Promise.resolve(current())
-    if (pending) return pending
-    if (time - triedAt < RATES_RETRY_MS) return Promise.resolve(current())
-    triedAt = time
-    pending = fetchNow(day).finally(() => (pending = null))
+    if (!pending) pending = read().finally(() => (pending = null))
     return pending
   }
-  return { get: current, refresh }
+  return { get: () => data, refresh }
 }
 
 // The client's champion select, as measured: the cards to pick from (layers

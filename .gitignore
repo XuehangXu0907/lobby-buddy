@@ -2,3 +2,5 @@
 release/
 node_modules/
 *.zip
+# Leagueforge writes the champion win rates here when the plugin folder links to this repo.
+winrates.json

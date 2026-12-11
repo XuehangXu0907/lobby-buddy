@@ -10,7 +10,6 @@ import {
   RATES_STYLE_ID,
   RATES_URL,
   RATES_KEY,
-  RATES_RETRY_MS,
   createRatesFeed
 } from './champ-select-rates.js'
 import { cardOf } from './rating-card.js'
@@ -280,74 +279,67 @@ const table = (win = 50) => ({
 
 function memoryStore(initial = {}) {
   const values = { ...initial }
-  return { get: k => values[k], set: (k, v) => (values[k] = JSON.parse(JSON.stringify(v))), values }
+  return { get: k => values[k], set: (k, v) => (values[k] = v), remove: k => delete values[k], values }
 }
 
-const two = n => String(n).padStart(2, '0')
-const at = (day, hour = 12) => new Date(`2026-12-${two(day)}T${two(hour)}:00:00`).getTime()
-
-test('createRatesFeed: one fetch per day, kept between client starts', async () => {
-  const urls = []
+test('createRatesFeed: reads winrates.json next to the plugin, fresh on every refresh', async () => {
+  assert.equal(RATES_URL, new URL('./winrates.json', import.meta.url).href)
+  const calls = []
   let served = table(51)
-  const fetchFn = async url => {
-    urls.push(url)
+  const fetchFn = async (url, init) => {
+    calls.push([url, init])
     return { ok: true, json: async () => served }
   }
-  const store = memoryStore()
-  let time = at(9)
-  const feed = createRatesFeed({ fetchFn, store, now: () => time })
+  let time = 1000
+  const feed = createRatesFeed({ fetchFn, store: memoryStore(), now: () => time })
   assert.equal(feed.get(), null)
+  // Two refreshes at once share one read.
   const [a, b] = await Promise.all([feed.refresh(), feed.refresh()])
   assert.equal(a.champions['1'].win, 51)
   assert.equal(b, a)
-  assert.deepEqual(urls, [RATES_URL])
-  assert.equal(store.values[RATES_KEY].data.champions['1'].win, 51)
-  // A client restart the same day reads the store, not the network.
-  time = at(9, 23)
-  const again = createRatesFeed({ fetchFn, store, now: () => time })
-  assert.equal(again.get().champions['1'].win, 51)
-  await again.refresh()
-  assert.equal(urls.length, 1)
-  // The next day fetches again.
+  assert.deepEqual(calls, [[RATES_URL + '?t=1000', { cache: 'no-store' }]])
+  // A file Leagueforge replaced shows at the next refresh.
   served = table(53)
-  time = at(10, 8)
-  assert.equal((await again.refresh()).champions['1'].win, 53)
-  assert.equal(urls.length, 2)
+  time = 2000
+  assert.equal((await feed.refresh()).champions['1'].win, 53)
+  assert.equal(feed.get().champions['1'].win, 53)
+  assert.equal(calls[1][0], RATES_URL + '?t=2000')
 })
 
-test('createRatesFeed: a failure keeps the last good table and waits before trying again', async () => {
-  let fail = true
-  let calls = 0
+test('createRatesFeed: no file, a bad file or a failed read shows nothing', async () => {
+  const answers = [
+    { ok: false, status: 404 },
+    { ok: true, json: async () => table(52) },
+    { ok: true, json: async () => ({ champions: { 1: { win: 50, pick: 1 } } }) },
+    { ok: true, json: async () => table(52) },
+    { ok: false, status: 404 },
+    { ok: true, json: async () => table(52) },
+    'throw'
+  ]
   const fetchFn = async () => {
-    calls += 1
-    if (fail) throw new Error('offline')
-    return { ok: true, json: async () => table(52) }
+    const next = answers.shift()
+    if (next === 'throw') throw new Error('aborted')
+    return next
   }
-  const store = memoryStore({ [RATES_KEY]: { day: '2026-12-08', data: table(49) } })
-  let time = at(9)
-  const feed = createRatesFeed({ fetchFn, store, now: () => time })
-  assert.equal((await feed.refresh()).champions['1'].win, 49)
-  assert.equal(calls, 1)
-  time += RATES_RETRY_MS - 1
-  await feed.refresh()
-  assert.equal(calls, 1)
-  fail = false
-  time += 1
+  const feed = createRatesFeed({ fetchFn, store: null })
+  assert.equal(await feed.refresh(), null)
   assert.equal((await feed.refresh()).champions['1'].win, 52)
-  assert.equal(calls, 2)
+  assert.equal(await feed.refresh(), null) // not a rates table
+  assert.equal(feed.get(), null)
+  await feed.refresh()
+  assert.equal(await feed.refresh(), null) // the file went away
+  await feed.refresh()
+  assert.equal(await feed.refresh(), null) // the read failed
 })
 
-test('createRatesFeed: bad answers and bad stored values are ignored', async () => {
-  const answers = [{ ok: false, status: 404 }, { ok: true, json: async () => ({ champions: { 1: { win: 50, pick: 1 } } }) }]
-  const fetchFn = async () => answers.shift()
-  const store = memoryStore({ [RATES_KEY]: { day: 7, data: table() } })
-  let time = at(9)
-  const feed = createRatesFeed({ fetchFn, store, now: () => time })
+test('createRatesFeed: the copy earlier versions saved is removed and never used', async () => {
+  const store = memoryStore({ [RATES_KEY]: { day: '2026-12-11', data: table(49) }, other: 1 })
+  const feed = createRatesFeed({ fetchFn: async () => ({ ok: false, status: 404 }), store })
+  assert.deepEqual(store.values, { other: 1 })
   assert.equal(feed.get(), null)
   assert.equal(await feed.refresh(), null)
-  time += RATES_RETRY_MS
-  assert.equal(await feed.refresh(), null)
-  assert.equal(store.values[RATES_KEY].day, 7)
-  const broken = createRatesFeed({ fetchFn: async () => ({ ok: true, json: async () => table() }), store: { get: () => { throw new Error('x') }, set: () => { throw new Error('y') } }, now: () => time })
+  // A store without remove, or one that throws, changes nothing.
+  createRatesFeed({ fetchFn: async () => ({ ok: false }), store: { get: () => null } })
+  const broken = createRatesFeed({ fetchFn: async () => ({ ok: true, json: async () => table() }), store: { remove: () => { throw new Error('x') } } })
   assert.equal((await broken.refresh()).champions['1'].win, 50)
 })

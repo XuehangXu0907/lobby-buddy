@@ -1,6 +1,7 @@
 # Fetches Hexdata's ARAM Mayhem hero table once a day and publishes each
-# champion's win and pick rate as winrates.json on the data branch, which
-# Lobby Buddy reads in champion select (champ-select-rates.js).
+# champion's win and pick rate as winrates.json on the data branch. The
+# lobby-buddy-data release copies it each day; Leagueforge downloads that copy
+# into the plugin folder, where Lobby Buddy reads it (champ-select-rates.js).
 # 数据来源：Hexdata（hexdata.com.cn）
 name: Hexdata rates
 

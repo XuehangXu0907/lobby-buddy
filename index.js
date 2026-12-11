@@ -1154,9 +1154,9 @@ function followChampSelect() {
     .catch(e => console.warn('[lobby-buddy] champ select read failed', e))
 }
 
-// Reads the published rates when today's are not loaded yet (at client start
-// and on entering a Mayhem champion select, so a client left open gets the
-// next day's).
+// Reads the rates file Leagueforge keeps in this plugin's folder (at client
+// start and on entering a Mayhem champion select, so a client left open gets
+// the next day's).
 function refreshChampionRates() {
   if (!ratesFeed) return
   ratesFeed.refresh().then(() => csRates && csRates.tick())
