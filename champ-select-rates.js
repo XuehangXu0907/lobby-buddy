@@ -1,16 +1,17 @@
-// Hexdata's ARAM Mayhem win and pick rates in champion select: a line under
-// each champion card to pick from, and a win rate tag on the bench and team
+// ARAM Mayhem win and pick rates in champion select: a line under each
+// champion card to pick from, and a win rate tag on the bench and team
 // portraits, with both rates and the source on hover. The numbers are
-// winrates.json in this plugin's folder: a daily GitHub Action
-// (tools/hexdata-rates.mjs) fetches them from hexdata.com.cn onto this
-// repository's data branch, the lobby-buddy-data release carries a copy, and
-// Leagueforge downloads that copy next to this module (inside the client a
-// GitHub release cannot be read: no CORS header). createRatesFeed reads only
-// that local file, never the network. Without it, or outside an ARAM Mayhem
-// champion select, nothing shows.
+// winrates.json in this plugin's folder: the lobby-buddy-data repository's
+// daily job computes the file from its resg.top mirror and publishes it on its
+// data release, and Leagueforge downloads it next to this module (inside the
+// client a GitHub release cannot be read: no CORS header). The hover card
+// names the source the file gives (sourceOf), so the data can change source
+// without a plugin release. createRatesFeed reads only that local file, never
+// the network. Without it, or outside an ARAM Mayhem champion select, nothing
+// shows.
 //
-// championOfUrl, rateTone and rateView are pure; createRatesFeed takes its
-// fetch, store and clock; startChampSelectRates is the DOM glue.
+// championOfUrl, rateTone, sourceOf and rateView are pure; createRatesFeed
+// takes its fetch, store and clock; startChampSelectRates is the DOM glue.
 
 import { watchDom } from './dom-watch.js'
 import { setCard } from './rating-card.js'
@@ -118,15 +119,31 @@ export function championOfUrl(url) {
 
 const percent = n => n.toFixed(1) + '%'
 
+// Where the file says its numbers come from: the host of its url (without
+// www.), else its source name, else ''. Files written by Hexdata's job carry
+// https://hexdata.com.cn/heroes, so they still show hexdata.com.cn.
+export function sourceOf(data) {
+  const url = data && typeof data.url === 'string' ? data.url : ''
+  try {
+    const parsed = new URL(url)
+    const host = /^https?:$/.test(parsed.protocol) ? parsed.hostname.replace(/^www\./, '') : ''
+    if (host) return host
+  } catch (e) {
+    // Not a url: fall back to the source name.
+  }
+  return data && typeof data.source === 'string' ? data.source.trim() : ''
+}
+
 // What one champion shows, or null without its rates: { win, pick, tone, card },
 // win and pick as texts ('58.6%'), card the hover card (see rating-card.js).
-// data is winrates.local.js's export; name the champion's name, if known.
+// data is the winrates.json table; name the champion's name, if known.
 export function rateView(data, id, name) {
   const c = data && data.champions ? data.champions[id] : null
   if (!c || !Number.isFinite(c.win) || !Number.isFinite(c.pick)) return null
   const tone = rateTone(c.win)
   const win = percent(c.win)
   const pick = percent(c.pick)
+  const source = sourceOf(data)
   return {
     win,
     pick,
@@ -141,7 +158,7 @@ export function rateView(data, id, name) {
       rows: [
         { label: t('champRate'), value: win, tone },
         { label: t('ratePickRate'), value: pick, tone: null },
-        { label: t('rateSource'), value: 'hexdata.com.cn', tone: null }
+        ...(source ? [{ label: t('rateSource'), value: source, tone: null }] : [])
       ]
     }
   }

@@ -873,7 +873,7 @@ let championNames = null
 let badgeKey = null
 let badges = null
 // Champion select: whether this one is an ARAM Mayhem game (null until read,
-// 'reading', 'mayhem' or 'other'), the feed of Hexdata's win and pick rates,
+// 'reading', 'mayhem' or 'other'), the feed of the champion win and pick rates,
 // and their glue.
 let csMode = null
 let csSeq = 0

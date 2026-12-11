@@ -16,7 +16,8 @@ import { cardOf } from './rating-card.js'
 import { setLanguage } from './i18n.js'
 
 const DATA = {
-  source: 'Hexdata',
+  source: 'resg.top',
+  url: 'https://resg.top/',
   patch: '16.23',
   champions: { 157: { win: 58.6, pick: 12.1 }, 518: { win: 45.9, pick: 2.4 }, 74: { win: 50.2, pick: 5 } }
 }
@@ -54,7 +55,7 @@ test('rateView: both rates with one decimal, a champion hover card with the sour
       rows: [
         { label: '胜率', value: '58.6%', tone: 'high' },
         { label: '选取率', value: '12.1%', tone: null },
-        { label: '数据来源', value: 'hexdata.com.cn', tone: null }
+        { label: '数据来源', value: 'resg.top', tone: null }
       ]
     }
   })
@@ -66,6 +67,28 @@ test('rateView: both rates with one decimal, a champion hover card with the sour
   assert.equal(rateView(null, 157), null)
   assert.equal(rateView({ champions: { 1: { win: 'x', pick: 1 } } }, 1), null)
   setLanguage('en')
+})
+
+test('rateView: the source row names the file\'s own source, so a new data source needs no plugin change', () => {
+  setLanguage('en')
+  const champions = { 157: { win: 58.6, pick: 12.1 } }
+  const source = file => {
+    const rows = rateView({ champions, ...file }, 157).card.rows
+    return rows.length === 3 ? rows[2] : null
+  }
+  // The host of the file's url, without www.
+  assert.deepEqual(source({ source: 'resg.top', url: 'https://resg.top/' }), { label: 'Source', value: 'resg.top', tone: null })
+  assert.equal(source({ url: 'https://www.example.com/stats?x=1' }).value, 'example.com')
+  // A Hexdata file written before the switch still says hexdata.com.cn.
+  assert.equal(source({ source: 'Hexdata', url: 'https://hexdata.com.cn/heroes' }).value, 'hexdata.com.cn')
+  // Without a usable url, the source name; with neither, no source row.
+  assert.equal(source({ source: 'resg.top' }).value, 'resg.top')
+  assert.equal(source({ source: 'resg.top', url: 'not a url' }).value, 'resg.top')
+  assert.equal(source({ source: 'resg.top', url: 'javascript:alert(1)' }).value, 'resg.top')
+  assert.equal(source({ source: '  resg.top  ', url: 42 }).value, 'resg.top')
+  assert.equal(source({}), null)
+  assert.equal(source({ source: '', url: '' }), null)
+  assert.equal(source({ source: { name: 'x' } }), null)
 })
 
 // --- glue against a tiny fake DOM
@@ -271,7 +294,7 @@ test('glue: elements stay while unchanged, follow a new champion, and leave outs
 // --- the daily feed
 
 const table = (win = 50) => ({
-  source: 'Hexdata',
+  source: 'resg.top',
   patch: '16.23',
   date: '2026-12-07',
   champions: Object.fromEntries(Array.from({ length: 120 }, (_, i) => [String(i + 1), { win, pick: 1 }]))
