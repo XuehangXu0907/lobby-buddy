@@ -27,7 +27,7 @@ import { startDiskWatch } from './disk-version.js'
 import { t, pickLanguage, setLanguage, resolveLanguage, onLanguageChange } from './i18n.js'
 
 // Shown in the settings popover; package.ps1 names the release zip after it.
-export const VERSION = '1.5.4'
+export const VERSION = '1.5.5'
 
 function toPlayer(member, team) {
   return {
